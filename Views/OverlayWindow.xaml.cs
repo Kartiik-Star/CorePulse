@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,6 +24,7 @@ namespace CorePulse.Views
         private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
 
         private AppSettings _settings;
+        private HardwareSnapshot _lastSnapshot;
         private readonly Action<AppSettings> _onSettingsChanged;
 
         public OverlayWindow(AppSettings settings, Action<AppSettings> onSettingsChanged)
@@ -48,6 +50,10 @@ namespace CorePulse.Views
             OverlayRoot.Background = new SolidColorBrush(Color.FromArgb(alpha, 14, 29, 48));
 
             ApplyClickThrough(settings.OverlayClickThrough);
+            if (_lastSnapshot != null)
+            {
+                UpdateSnapshot(_lastSnapshot);
+            }
         }
 
         private void ApplyClickThrough(bool enabled)
@@ -63,34 +69,38 @@ namespace CorePulse.Views
         public void UpdateSnapshot(HardwareSnapshot snap)
         {
             if (snap == null) return;
+            _lastSnapshot = snap;
 
-            string sep = _settings.OverlayLayout == OverlayLayoutMode.SingleLineBar ? "  |  " : "";
+            bool isBar = _settings.OverlayLayout == OverlayLayoutMode.SingleLineBar;
+            MetricsPanel.Orientation = isBar ? Orientation.Horizontal : Orientation.Vertical;
+            MetricsPanel.Children.Clear();
+
             double tjMax = snap.TjMaxC ?? 100.0;
-            double cpuTemp = snap.CpuPackageTempC ?? 0;
+            var items = new List<Tuple<string, string, Brush>>();
 
             var cpuParts = new List<string>();
             if (_settings.OverlayShowCpuTemp && snap.CpuPackageTempC.HasValue)
-                cpuParts.Add(ThermalColorHelper.FormatTemp(cpuTemp, _settings.Unit));
+                cpuParts.Add(ThermalColorHelper.FormatTemp(snap.CpuPackageTempC.Value, _settings.Unit));
             if (_settings.OverlayShowCpuUsage && snap.CpuLoadPct.HasValue)
                 cpuParts.Add($"{snap.CpuLoadPct.Value:0}%");
             if (_settings.OverlayShowCpuClock && snap.CpuClockGhz.HasValue)
                 cpuParts.Add($"{snap.CpuClockGhz.Value:0.0}G");
             if (_settings.OverlayShowCpuPower && snap.CpuPowerW.HasValue)
                 cpuParts.Add($"{snap.CpuPowerW.Value:0}W");
-
             if (cpuParts.Count > 0)
             {
-                CpuLine.Visibility = Visibility.Visible;
-                CpuLine.Text = "CPU " + string.Join(" ", cpuParts);
-                CpuLine.Foreground = ThermalColorHelper.GetOverlayBrush(
-                    cpuTemp, tjMax, _settings.OverlayAutoColor, _settings.OverlayTextColorHex);
-            }
-            else
-            {
-                CpuLine.Visibility = Visibility.Collapsed;
+                items.Add(Tuple.Create("CPU", string.Join(" · ", cpuParts),
+                    ThermalColorHelper.GetOverlayBrush(snap.CpuPackageTempC ?? 0, tjMax, _settings.OverlayAutoColor, _settings.OverlayTextColorHex)));
             }
 
-            var gpu = snap.Gpus.Find(g => g.IsDiscrete) ?? (snap.Gpus.Count > 0 ? snap.Gpus[0] : null);
+            GpuMetric gpu = null;
+            if (_settings.GpuMode != GpuDisplayMode.Hidden && snap.Gpus.Count > 0)
+            {
+                gpu = _settings.GpuMode == GpuDisplayMode.DiscreteOnly
+                    ? snap.Gpus.FirstOrDefault(g => g.IsDiscrete)
+                    : (snap.Gpus.FirstOrDefault(g => g.IsDiscrete) ?? snap.Gpus[0]);
+            }
+
             var gpuParts = new List<string>();
             if (gpu != null)
             {
@@ -98,55 +108,92 @@ namespace CorePulse.Views
                     gpuParts.Add(ThermalColorHelper.FormatTemp(gpu.TemperatureC.Value, _settings.Unit));
                 if (_settings.OverlayShowGpuUsage && gpu.LoadPct.HasValue)
                     gpuParts.Add($"{gpu.LoadPct.Value:0}%");
-            }
-
-            if (gpu != null && gpuParts.Count > 0)
-            {
-                GpuLine.Visibility = Visibility.Visible;
-                GpuLine.Text = $"{sep}{(gpu.IsDiscrete ? "GPU" : "iGPU")} {string.Join(" ", gpuParts)}";
-                GpuLine.Foreground = ThermalColorHelper.GetOverlayBrush(
-                    gpu.TemperatureC ?? 0, 95, _settings.OverlayAutoColor, _settings.OverlayTextColorHex);
-            }
-            else
-            {
-                GpuLine.Visibility = Visibility.Collapsed;
+                if (gpuParts.Count > 0)
+                {
+                    items.Add(Tuple.Create(gpu.IsDiscrete ? "GPU" : "iGPU", string.Join(" · ", gpuParts),
+                        ThermalColorHelper.GetOverlayBrush(gpu.TemperatureC ?? 0, 95, _settings.OverlayAutoColor, _settings.OverlayTextColorHex)));
+                }
             }
 
             if (_settings.OverlayShowRam && snap.MemoryLoadPct.HasValue)
             {
-                RamLine.Visibility = Visibility.Visible;
-                RamLine.Text = $"{sep}RAM {snap.MemoryLoadPct.Value:0}%";
+                items.Add(Tuple.Create("RAM", $"{snap.MemoryLoadPct.Value:0}%", Brushes.White));
             }
-            else
-            {
-                RamLine.Visibility = Visibility.Collapsed;
-            }
-
             if (_settings.OverlayShowBattery && snap.Battery != null && snap.Battery.IsPresent)
             {
-                BatLine.Visibility = Visibility.Visible;
-                BatLine.Text = $"{sep}BAT {snap.Battery.Percent}%";
+                items.Add(Tuple.Create("BAT", $"{snap.Battery.Percent}%",
+                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
             }
-            else
-            {
-                BatLine.Visibility = Visibility.Collapsed;
-            }
-
             if (_settings.ShowFpsInOverlay && snap.Fps.HasValue)
             {
-                FpsLine.Visibility = Visibility.Visible;
-                FpsLine.Text = $"{sep}{snap.Fps.Value} FPS";
+                items.Add(Tuple.Create("FPS", $"{snap.Fps.Value}",
+                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
             }
-            else
+
+            if (items.Count == 0)
             {
-                FpsLine.Visibility = Visibility.Collapsed;
+                MetricsPanel.Children.Add(new TextBlock
+                {
+                    Text = "CorePulse — no metrics selected",
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 11.5,
+                    Foreground = Brushes.SlateGray
+                });
+                return;
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (isBar && i > 0)
+                {
+                    MetricsPanel.Children.Add(new TextBlock
+                    {
+                        Text = "|",
+                        FontFamily = new FontFamily("Consolas"),
+                        FontSize = 12,
+                        Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569")),
+                        Margin = new Thickness(10, 0, 10, 0)
+                    });
+                }
+
+                StackPanel row = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = isBar ? new Thickness(0) : new Thickness(0, i == 0 ? 0 : 4, 0, 0)
+                };
+                row.Children.Add(new TextBlock
+                {
+                    Text = items[i].Item1,
+                    Width = isBar ? double.NaN : 42,
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
+                    Margin = new Thickness(0, 0, isBar ? 6 : 12, 0)
+                });
+                row.Children.Add(new TextBlock
+                {
+                    Text = items[i].Item2,
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = items[i].Item3
+                });
+                MetricsPanel.Children.Add(row);
             }
         }
 
         private void Overlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (_settings.OverlayClickThrough) return;
-            DragMove();
+            if (_settings.OverlayClickThrough || e.LeftButton != MouseButtonState.Pressed) return;
+            try
+            {
+                DragMove();
+            }
+            catch
+            {
+                return;
+            }
             _settings.OverlayLeft = Left;
             _settings.OverlayTop = Top;
             _onSettingsChanged(_settings);

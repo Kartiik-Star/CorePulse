@@ -47,7 +47,8 @@ Download `PawnIO_setup.exe` once from **https://github.com/namazso/PawnIO.Setup/
 - **Green button** (top-right title bar): Toggle the desktop overlay on/off
 - **Yellow button**: Minimize window
 - **Red button**: Hide to system tray (double-click the tray icon to reopen)
-- **Settings tab**: Switch between °C/°F, change overlay layout (Stacked / Single-Line Bar), pick which metrics appear, or enable click-through lock
+- **Overlay tab**: Live preview, Stacked / Single-Line Bar mode, metric toggle pills, opacity slider, color swatches, and click-through lock
+- **Settings tab**: Switch between °C/°F, change polling interval, GPU visibility, tray behavior, or reset defaults
 
 ## GitHub Auto-Build & Releases
 
