@@ -794,7 +794,7 @@ namespace CorePulse.Views
             PreviewOverlayStack.Children.Clear();
 
             double tjMax = snap.TjMaxC ?? 100.0;
-            var items = new List<Tuple<string, string, Brush>>();
+            var items = new List<Tuple<string, string, SolidColorBrush>>();
 
             var cpuParts = new List<string>();
             if (_settings.OverlayShowCpuTemp && snap.CpuPackageTempC.HasValue)
