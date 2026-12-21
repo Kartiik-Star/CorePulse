@@ -12,11 +12,17 @@
     <AssemblyName>CorePulse</AssemblyName>
     <RootNamespace>CorePulse</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\CorePulse.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Version>1.0.0</Version>
     <Authors>CorePulse</Authors>
     <Description>Lightweight Core Temp-inspired hardware monitor for Windows 7 through Windows 11.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\CorePulse.ico" />
+    <Resource Include="Assets\CorePulse.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />

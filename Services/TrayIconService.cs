@@ -1,14 +1,19 @@
 using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Windows.Resources;
 using CorePulse.Helpers;
 using CorePulse.Models;
 using WinForms = System.Windows.Forms;
+using WpfApp = System.Windows.Application;
 
 namespace CorePulse.Services
 {
     public sealed class TrayIconService : IDisposable
     {
         private readonly WinForms.NotifyIcon _notifyIcon;
+        private readonly Icon _customIcon;
 
         public TrayIconService(
             Action onOpenDashboard,
@@ -25,14 +30,50 @@ namespace CorePulse.Services
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Exit CorePulse", null, (s, e) => onExit?.Invoke());
 
+            _customIcon = LoadCorePulseIcon();
             _notifyIcon = new WinForms.NotifyIcon
             {
-                Icon = SystemIcons.Information,
+                Icon = _customIcon ?? SystemIcons.Application,
                 Text = "CorePulse Hardware Monitor",
                 ContextMenuStrip = menu,
                 Visible = true
             };
             _notifyIcon.DoubleClick += (s, e) => onOpenDashboard?.Invoke();
+        }
+
+        private static Icon LoadCorePulseIcon()
+        {
+            try
+            {
+                Uri iconUri = new Uri("pack://application:,,,/Assets/CorePulse.ico", UriKind.Absolute);
+                StreamResourceInfo resource = WpfApp.GetResourceStream(iconUri);
+                if (resource != null)
+                {
+                    using (Stream stream = resource.Stream)
+                    {
+                        return new Icon(stream);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back to executable icon
+            }
+
+            try
+            {
+                string exePath = Assembly.GetExecutingAssembly().Location;
+                if (!string.IsNullOrEmpty(exePath))
+                {
+                    return Icon.ExtractAssociatedIcon(exePath);
+                }
+            }
+            catch
+            {
+                // Fall back to system default
+            }
+
+            return null;
         }
 
         public void UpdateTooltip(HardwareSnapshot snapshot, AppSettings settings)
@@ -47,6 +88,7 @@ namespace CorePulse.Services
         {
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _customIcon?.Dispose();
         }
     }
 }

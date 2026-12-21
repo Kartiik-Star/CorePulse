@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="CorePulse"
+        Icon="/CorePulse;component/Assets/CorePulse.ico"
         Width="860"
         Height="660"
         MinWidth="620"
@@ -28,9 +29,7 @@
             <Border Grid.Row="0" Background="#0E1D30" CornerRadius="14,14,0,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid Margin="16,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="24" Height="24" CornerRadius="6" Background="#1652A8" Margin="0,0,10,0">
-                            <TextBlock Text="°" Foreground="White" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Image Source="/CorePulse;component/Assets/CorePulse.png" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0"/>
                         <TextBlock Text="CorePulse 1.0" Foreground="White" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
                     </StackPanel>
 
