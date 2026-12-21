@@ -1,0 +1,21 @@
+<Window x:Class="CorePulse.Views.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        SizeToContent="WidthAndHeight"
+        MouseLeftButtonDown="Overlay_MouseLeftButtonDown">
+
+    <Border x:Name="OverlayRoot" CornerRadius="8" Background="#CC0E1D30" Padding="12,8" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <StackPanel x:Name="MetricsPanel" Orientation="Vertical">
+            <TextBlock x:Name="CpuLine" Text="CPU --" Foreground="White" FontFamily="Consolas" FontSize="13" FontWeight="SemiBold"/>
+            <TextBlock x:Name="GpuLine" Text="GPU --" Foreground="#94A3B8" FontFamily="Consolas" FontSize="13" Visibility="Collapsed"/>
+            <TextBlock x:Name="RamLine" Text="RAM --" Foreground="#E2E8F0" FontFamily="Consolas" FontSize="13" Visibility="Collapsed"/>
+            <TextBlock x:Name="BatLine" Text="BAT --" Foreground="#34D399" FontFamily="Consolas" FontSize="13" Visibility="Collapsed"/>
+            <TextBlock x:Name="FpsLine" Text="FPS --" Foreground="#34D399" FontFamily="Consolas" FontSize="13" Visibility="Collapsed"/>
+        </StackPanel>
+    </Border>
+</Window>
