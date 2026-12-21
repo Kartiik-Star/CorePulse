@@ -43,4 +43,20 @@ Download `PawnIO_setup.exe` once from **https://github.com/namazso/PawnIO.Setup/
 This repo includes `.github/workflows/build.yml`, `.gitignore`, and `LICENSE`:
 
 1. On every push to `main`, GitHub Actions builds `CorePulse` on `windows-latest` and uploads `CorePulse-win-x64.zip` under the **Actions** tab.
-2. Push a version tag (for example `git tag v1.0.0 && git push origin v1.0.0`) to automatically create a GitHub Release with `CorePulse-win-x64.zip` attached.
+
+## Quick Controls
+
+- **Green button** (top-right title bar): Toggle the desktop overlay on/off
+- **Yellow button**: Minimize window
+- **Red button**: Hide to system tray (double-click the tray icon to reopen)
+- **Settings tab**: Switch between °C/°F, change overlay layout (Stacked / Single-Line Bar), pick which metrics appear, or enable click-through lock
+
+## Code Signing Policy
+
+Windows release builds are currently unsigned while applying for free open-source code signing through **SignPath Foundation**. If Windows SmartScreen displays "Windows protected your PC" on first launch of a downloaded zip, click **More info → Run anyway** (or build from source using `dotnet build -c Release -p:Platform=x64`).
+
+- **Build provenance**: Official release artifacts are built exclusively from this repository's public GitHub Actions workflow (`.github/workflows/build.yml`).
+- **Scope**: Only first-party CorePulse binaries compiled from this repository will be signed; third-party installers such as PawnIO are not bundled or re-signed.
+- **Security**: Maintainer accounts require multi-factor authentication (MFA) on GitHub and SignPath.
+- **Approvers**: Project maintainer (Kartiik-Star).
+3. Push a version tag (for example `git tag v1.0.0 && git push origin v1.0.0`) to automatically create a GitHub Release with `CorePulse-win-x64.zip` attached.
