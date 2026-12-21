@@ -15,6 +15,8 @@ A lightweight, Core Temp-inspired Windows hardware monitor built with **WPF** ta
 - **Game FPS Reading**: Read-only memory-mapped reader for `RTSSSharedMemoryV2` (zero DLL injection, anti-cheat friendly)
 - **Overlay Window**: Frameless transparent WPF window with Win32 `WS_EX_TRANSPARENT` click-through lock and system tray unlock safety hatch
 
+**[Try the Interactive Live Demo](https://kartiik-star.github.io/CorePulse-Demo/)**
+
 ## Build & Portable Folder (Windows 11)
 
 ```powershell
