@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="CorePulse"
         Icon="/CorePulse;component/Assets/CorePulse.ico"
-        Width="900"
-        Height="720"
-        MinWidth="680"
-        MinHeight="520"
+        Width="1180"
+        Height="800"
+        MinWidth="920"
+        MinHeight="640"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -15,15 +15,15 @@
     <Window.Resources>
         <!-- Smooth Circular Window Control Dots -->
         <Style x:Key="WindowDot" TargetType="Button">
-            <Setter Property="Width" Value="15"/>
-            <Setter Property="Height" Value="15"/>
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="4,0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="dot" CornerRadius="7.5" Background="{TemplateBinding Background}"/>
+                        <Border x:Name="dot" CornerRadius="7" Background="{TemplateBinding Background}"/>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="dot" Property="Opacity" Value="0.82"/>
@@ -37,21 +37,22 @@
             </Setter>
         </Style>
 
-        <!-- Clean Rounded Nav Tab Button -->
-        <Style x:Key="NavTabBtn" TargetType="Button">
-            <Setter Property="Foreground" Value="#8FA0B5"/>
+        <!-- Sidebar Navigation Item -->
+        <Style x:Key="SidebarNavBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="#9FB2C8"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Padding" Value="12,5"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="bg" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -115,7 +116,7 @@
             </Setter>
         </Style>
 
-        <!-- Toggle Pill CheckBox for Overlay Items -->
+        <!-- Toggle Pill CheckBox for Overlay Items (WPF net472 safe Foreground inheritance) -->
         <Style x:Key="MetricPill" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="0,0,7,7"/>
@@ -184,6 +185,7 @@
             <Setter Property="Height" Value="24"/>
             <Setter Property="Margin" Value="0,0,7,0"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -195,402 +197,506 @@
         </Style>
     </Window.Resources>
 
-    <Border CornerRadius="16" Background="#F4F6FA" BorderBrush="#D8E1EB" BorderThickness="1" Margin="10">
+    <Border CornerRadius="16" Background="#F4F6FA" BorderBrush="#D5DFEA" BorderThickness="1" Margin="12">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="8" Opacity="0.20" Color="#0E1D30"/>
+            <DropShadowEffect BlurRadius="28" ShadowDepth="10" Opacity="0.22" Color="#0E1D30"/>
         </Border.Effect>
 
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="52"/>
-                <RowDefinition Height="44"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- Custom Dark Navy Title Bar matching web demo -->
-            <Border Grid.Row="0" Background="#0E1D30" CornerRadius="15,15,0,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                <Grid Margin="18,0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="/CorePulse;component/Assets/CorePulse.png" Width="30" Height="30"
-                               RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0"/>
-                        <TextBlock Text="CorePulse 1.0" Foreground="White" FontWeight="Bold" FontSize="15.5" VerticalAlignment="Center"/>
-                    </StackPanel>
+            <!-- Deep Navy Left Sidebar Rail -->
+            <Border Grid.Column="0" Background="#0E1D30" CornerRadius="15,0,0,15" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <DockPanel>
+                    <!-- Brand Header -->
+                    <Border DockPanel.Dock="Top" Height="64" Padding="18,0" BorderBrush="#1C314A" BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Image Source="/CorePulse;component/Assets/CorePulse.png" Width="32" Height="32"
+                                   RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,11,0"/>
+                            <TextBlock Text="CorePulse" Foreground="White" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Style="{StaticResource WindowDot}" Background="#E5AD34" Click="Minimize_Click" ToolTip="Minimize"/>
-                        <Button Style="{StaticResource WindowDot}" Background="#319062" Click="ToggleOverlay_Click" ToolTip="Toggle Floating Overlay"/>
-                        <Button Style="{StaticResource WindowDot}" Background="#C93B32" Click="Close_Click" ToolTip="Hide to System Tray"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
+                    <!-- Bottom Actions -->
+                    <Border DockPanel.Dock="Bottom" Padding="14,16" BorderBrush="#1C314A" BorderThickness="0,1,0,0">
+                        <StackPanel>
+                            <Button x:Name="SidebarOverlayBtn" Style="{StaticResource PrimaryBtn}" Background="#1652A8"
+                                    Content="Show Overlay" Click="ToggleOverlay_Click" Margin="0,0,0,8" Padding="12,9"/>
+                            <Button Style="{StaticResource PrimaryBtn}" Background="#1A2D45" Foreground="#CBD5E1"
+                                    Content="↻  Reset Stats" Click="ResetStats_Click" Padding="12,8"/>
+                            <TextBlock Text="Portable Windows 7–11 monitor" FontSize="10.5" Foreground="#6E86A3"
+                                       HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
 
-            <!-- Slate Navigation Toolbar -->
-            <Border Grid.Row="1" Background="#1C2A3B" Padding="14,0">
-                <DockPanel VerticalAlignment="Center">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource NavTabBtn}" Content="↻  Reset Stats"
-                            Foreground="#9BB0C9" Click="ResetStats_Click" Margin="0"/>
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="NavMonitorBtn" Style="{StaticResource NavTabBtn}" Content="Monitor"
-                                Background="#2C3E52" Foreground="White" Click="ShowMonitorTab_Click"/>
-                        <Button x:Name="NavOverlayBtn" Style="{StaticResource NavTabBtn}" Content="Overlay"
+                    <!-- Primary Nav Links -->
+                    <StackPanel Margin="12,16,12,12">
+                        <Button x:Name="NavMonitorBtn" Style="{StaticResource SidebarNavBtn}" Content="Monitor"
+                                Background="#1D3554" Foreground="White" Click="ShowMonitorTab_Click"/>
+                        <Button x:Name="NavSensorsBtn" Style="{StaticResource SidebarNavBtn}" Content="Sensors &amp; Log"
+                                Click="ShowSensorsTab_Click"/>
+                        <Button x:Name="NavOverlayBtn" Style="{StaticResource SidebarNavBtn}" Content="Overlay"
                                 Click="ShowOverlayTab_Click"/>
-                        <Button x:Name="NavSysInfoBtn" Style="{StaticResource NavTabBtn}" Content="System Info"
+                        <Button x:Name="NavSysInfoBtn" Style="{StaticResource SidebarNavBtn}" Content="System Info"
                                 Click="ShowSysInfoTab_Click"/>
-                        <Button x:Name="NavSettingsBtn" Style="{StaticResource NavTabBtn}" Content="Settings"
+                        <Button x:Name="NavSettingsBtn" Style="{StaticResource SidebarNavBtn}" Content="Settings"
                                 Click="ShowSettingsTab_Click"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <!-- Elevation / PawnIO Diagnostic Banner -->
-            <Border x:Name="ElevationBanner" Grid.Row="2" Background="#FEF3C7" BorderBrush="#F59E0B"
-                    BorderThickness="0,0,0,1" Padding="16,10" Visibility="Collapsed">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Button x:Name="InstallPawnIoBtn" Style="{StaticResource PrimaryBtn}" Content="Install PawnIO"
-                                Background="#D97706" Click="InstallPawnIo_Click" Margin="0,0,6,0" Visibility="Collapsed"/>
-                        <Button x:Name="CopyDebugBtn" Style="{StaticResource SecondaryBtn}" Content="Copy Sensor Log"
-                                Click="CopyDebug_Click" Margin="0,0,6,0"/>
-                        <Button x:Name="ElevateBtn" Style="{StaticResource PrimaryBtn}" Content="Restart as Administrator"
-                                Click="Elevate_Click"/>
-                    </StackPanel>
-                    <TextBlock x:Name="DiagnosticText"
-                               Text="Standard user mode: some CPU MSR and PawnIO sensors are unavailable."
-                               Foreground="#92400E" TextWrapping="Wrap" VerticalAlignment="Center"
-                               FontSize="12" FontWeight="Medium"/>
-                </DockPanel>
-            </Border>
+            <!-- Right Content Workspace -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-            <!-- ================= MONITOR TAB ================= -->
-            <ScrollViewer x:Name="MonitorPanel" Grid.Row="3" Padding="24,20" VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <!-- CPU Header -->
-                    <DockPanel Margin="0,0,0,16">
+                <!-- Top White Workspace Toolbar -->
+                <Border Grid.Row="0" Background="White" CornerRadius="0,15,0,0" BorderBrush="#DCE3EC" BorderThickness="0,0,0,1"
+                        Padding="24,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <DockPanel VerticalAlignment="Center">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <StackPanel Margin="0,0,16,0" HorizontalAlignment="Right">
-                                <TextBlock Text="PKG TEMP" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
-                                <TextBlock x:Name="PkgTempText" Text="--" FontFamily="Consolas" FontSize="19" FontWeight="Bold"
-                                           Foreground="#0E1D30" HorizontalAlignment="Right"/>
-                            </StackPanel>
-                            <Border Width="1" Height="28" Background="#DCE3EC" Margin="0,0,14,0"/>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="8" Height="8" Fill="#1F7A4C" Margin="0,0,7,0"/>
-                                <TextBlock x:Name="CpuClockText" Text="-- GHz" FontFamily="Consolas" FontSize="15.5"
-                                           FontWeight="Bold" Foreground="#0B3F7A" VerticalAlignment="Center"/>
-                            </StackPanel>
+                            <Button Style="{StaticResource SecondaryBtn}" Content="Export CSV" Click="ExportCsv_Click"
+                                    Padding="12,5" Margin="0,0,14,0"/>
+                            <Button Style="{StaticResource WindowDot}" Background="#E5AD34" Click="Minimize_Click" ToolTip="Minimize"/>
+                            <Button Style="{StaticResource WindowDot}" Background="#319062" Click="ToggleOverlay_Click" ToolTip="Toggle Floating Overlay"/>
+                            <Button Style="{StaticResource WindowDot}" Background="#C93B32" Click="Close_Click" ToolTip="Hide to System Tray"/>
                         </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="38" Height="38" CornerRadius="10" Background="#E8F0FB" Margin="0,0,12,0">
-                                <TextBlock Text="CPU" FontSize="10" FontWeight="Bold" Foreground="#1652A8"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="CpuNameText" Text="Detecting Processor..." FontWeight="Bold"
-                                           FontSize="18" Foreground="#0E1D30"/>
-                                <TextBlock x:Name="CpuSubText" Text="Scanning hardware sensors..." FontSize="11.5"
-                                           Foreground="#64748B" Margin="0,1,0,0"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <!-- Hybrid P/E Core Filter Bar (shown only on hybrid CPUs) -->
-                    <DockPanel x:Name="CoreFilterBar" Margin="0,0,0,12" Visibility="Collapsed">
-                        <TextBlock DockPanel.Dock="Right" Text="P-cores boost higher and run hotter · E-cores handle lighter work"
-                                   FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
-                        <Border CornerRadius="8" Background="#E4EAF1" BorderBrush="#D8E1EB" BorderThickness="1" Padding="3"
-                                HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="FilterAllBtn" Style="{StaticResource SegmentBtn}" Content="All"
-                                        Background="White" Foreground="#0E1D30" Click="FilterAll_Click"/>
-                                <Button x:Name="FilterPBtn" Style="{StaticResource SegmentBtn}" Content="P-Cores"
-                                        Click="FilterP_Click"/>
-                                <Button x:Name="FilterEBtn" Style="{StaticResource SegmentBtn}" Content="E-Cores"
-                                        Click="FilterE_Click"/>
-                            </StackPanel>
-                        </Border>
-                    </DockPanel>
-
-                    <!-- Per-Core Cards Grid -->
-                    <UniformGrid x:Name="CoreGrid" Columns="4" Margin="-4,0,-4,14"/>
-
-                    <!-- Summary Trio: TDP / TJ. MAX / LOAD -->
-                    <Grid Margin="0,0,0,14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="16,14">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="TDP" FontSize="10.5" FontWeight="Bold" Foreground="#7A889B" HorizontalAlignment="Center"/>
-                                <TextBlock x:Name="PowerText" Text="--" FontFamily="Consolas" FontSize="22" FontWeight="Bold"
-                                           Foreground="#0E1D30" HorizontalAlignment="Center" Margin="0,4,0,2"/>
-                                <TextBlock x:Name="PowerSubText" Text="Package power" FontSize="10.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="16,14">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="TJ. MAX" FontSize="10.5" FontWeight="Bold" Foreground="#7A889B" HorizontalAlignment="Center"/>
-                                <TextBlock x:Name="TjMaxText" Text="--" FontFamily="Consolas" FontSize="22" FontWeight="Bold"
-                                           Foreground="#0E1D30" HorizontalAlignment="Center" Margin="0,4,0,2"/>
-                                <TextBlock x:Name="TjMaxSubText" Text="Thermal ceiling" FontSize="10.5" Foreground="#0B3F7A" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="4" Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="16,14">
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="LOAD" FontSize="10.5" FontWeight="Bold" Foreground="#7A889B" HorizontalAlignment="Center"/>
-                                <TextBlock x:Name="LoadText" Text="--" FontFamily="Consolas" FontSize="22" FontWeight="Bold"
-                                           Foreground="#0E1D30" HorizontalAlignment="Center" Margin="0,4,0,2"/>
-                                <TextBlock x:Name="LoadSubText" Text="CPU utilization" FontSize="10.5" Foreground="#94A3B8" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <!-- Secondary Cards: GPU, RAM, Battery, FPS (balanced 2-column Grid) -->
-                    <Grid x:Name="SecondaryGrid"/>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ================= OVERLAY TAB ================= -->
-            <ScrollViewer x:Name="OverlayPanel" Grid.Row="3" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,14">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border CornerRadius="8" Background="#E4EAF1" BorderBrush="#D8E1EB" BorderThickness="1" Padding="3" Margin="0,0,8,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="LayoutStackedBtn" Style="{StaticResource SegmentBtn}" Content="Stacked"
-                                            Background="White" Foreground="#0E1D30" Click="SetStackedLayout_Click"/>
-                                    <Button x:Name="LayoutBarBtn" Style="{StaticResource SegmentBtn}" Content="Single-Line Bar"
-                                            Click="SetBarLayout_Click"/>
-                                </StackPanel>
-                            </Border>
-                            <Button x:Name="ShowHideOverlayBtn" Style="{StaticResource PrimaryBtn}" Content="Show Overlay"
-                                    Click="ToggleOverlay_Click"/>
-                        </StackPanel>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Desktop Overlay Designer" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
-                            <TextBlock Text="Live preview of your transparent always-on-top overlay bar." FontSize="11.5"
-                                       Foreground="#64748B" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="HeaderTitleText" Text="Monitor" FontSize="18" FontWeight="Bold" Foreground="#0E1D30"/>
+                            <TextBlock x:Name="HeaderSubText" Text="Detecting hardware sensors..." FontSize="11.5" Foreground="#64748B"/>
                         </StackPanel>
                     </DockPanel>
+                </Border>
 
-                    <!-- Dark Simulated Desktop Stage -->
-                    <Border CornerRadius="14" Height="176" Margin="0,0,0,14" BorderBrush="#1C2A3B" BorderThickness="1">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#061221" Offset="0"/>
-                                <GradientStop Color="#0B2240" Offset="0.55"/>
-                                <GradientStop Color="#071529" Offset="1"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
-                        <Grid>
-                            <Border x:Name="PreviewOverlayCard" CornerRadius="8" BorderBrush="#33FFFFFF" BorderThickness="1"
-                                    Padding="14,10" Background="#CC0E1D30" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,24">
-                                <StackPanel x:Name="PreviewOverlayStack" Orientation="Vertical"/>
-                            </Border>
-                            <TextBlock x:Name="PreviewPosText" Text="POS (28, 28)" FontFamily="Consolas" FontSize="10.5"
-                                       Foreground="#64748B" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,10"/>
-                            <TextBlock Text="Press the green title-bar dot to show or hide live overlay" FontSize="10.5"
-                                       Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14,10"/>
-                        </Grid>
-                    </Border>
+                <!-- Elevation / PawnIO Diagnostic Banner -->
+                <Border x:Name="ElevationBanner" Grid.Row="1" Background="#FEF3C7" BorderBrush="#F59E0B"
+                        BorderThickness="0,0,0,1" Padding="20,10" Visibility="Collapsed">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button x:Name="InstallPawnIoBtn" Style="{StaticResource PrimaryBtn}" Content="Install PawnIO"
+                                    Background="#D97706" Click="InstallPawnIo_Click" Margin="0,0,6,0" Visibility="Collapsed"/>
+                            <Button x:Name="CopyDebugBtn" Style="{StaticResource SecondaryBtn}" Content="Copy Sensor Log"
+                                    Click="CopyDebug_Click" Margin="0,0,6,0"/>
+                            <Button x:Name="ElevateBtn" Style="{StaticResource PrimaryBtn}" Content="Restart as Administrator"
+                                    Click="Elevate_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="DiagnosticText"
+                                   Text="Standard user mode: some CPU MSR and PawnIO sensors are unavailable."
+                                   Foreground="#92400E" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   FontSize="12" FontWeight="Medium"/>
+                    </DockPanel>
+                </Border>
 
-                    <!-- Overlay Items Card -->
-                    <Border Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="18,15" Margin="0,0,0,14">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,10">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource SecondaryBtn}" Content="Minimal" Padding="10,4" FontSize="11"
-                                            Click="PresetMinimal_Click" Margin="0,0,6,0"/>
-                                    <Button Style="{StaticResource SecondaryBtn}" Content="Show All" Padding="10,4" FontSize="11"
-                                            Click="PresetAll_Click"/>
-                                </StackPanel>
+                <!-- ================= MONITOR TAB ================= -->
+                <ScrollViewer x:Name="MonitorPanel" Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- 4-Column Hero KPI Strip -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- KPI 1: CPU Package -->
+                            <Border Grid.Column="0" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,15">
                                 <StackPanel>
-                                    <TextBlock Text="Overlay Items" FontSize="13.5" FontWeight="Bold" Foreground="#0E1D30"/>
-                                    <TextBlock Text="Toggle which sensors appear on the bar and stacked overlay." FontSize="11" Foreground="#64748B"/>
+                                    <DockPanel>
+                                        <TextBlock x:Name="KpiCpuStatusText" DockPanel.Dock="Right" Text="Nominal" FontSize="11" FontWeight="SemiBold" Foreground="#1F7A4C"/>
+                                        <TextBlock Text="CPU Package" FontSize="11.5" FontWeight="SemiBold" Foreground="#5B6B7F"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="PkgTempText" Text="--" FontFamily="Consolas" FontSize="29" FontWeight="Bold"
+                                               Foreground="#0E1D30" Margin="0,6,0,2"/>
+                                    <TextBlock x:Name="TjMaxSubText" Text="Thermal ceiling" FontFamily="Consolas" FontSize="11" Foreground="#64748B"/>
                                 </StackPanel>
-                            </DockPanel>
-                            <WrapPanel>
-                                <CheckBox x:Name="OvCpuTempBox" Style="{StaticResource MetricPill}" Content="CPU Temp" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvCpuUsageBox" Style="{StaticResource MetricPill}" Content="CPU %" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvCpuClockBox" Style="{StaticResource MetricPill}" Content="Clock (GHz)" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvCpuPowerBox" Style="{StaticResource MetricPill}" Content="Power (W)" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvGpuTempBox" Style="{StaticResource MetricPill}" Content="GPU Temp" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvGpuUsageBox" Style="{StaticResource MetricPill}" Content="GPU %" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvRamBox" Style="{StaticResource MetricPill}" Content="RAM" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvBatteryBox" Style="{StaticResource MetricPill}" Content="Battery" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                <CheckBox x:Name="OvFpsBox" Style="{StaticResource MetricPill}" Content="FPS" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
+                            </Border>
 
-                    <!-- Controls Row: Lock / Opacity / Color -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
+                            <!-- KPI 2: CPU Utilization -->
+                            <Border Grid.Column="2" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,15">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="CpuClockText" DockPanel.Dock="Right" Text="-- GHz" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="#0B3F7A"/>
+                                        <TextBlock Text="CPU Utilization" FontSize="11.5" FontWeight="SemiBold" Foreground="#5B6B7F"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="LoadText" Text="--" FontFamily="Consolas" FontSize="29" FontWeight="Bold"
+                                               Foreground="#0E1D30" Margin="0,6,0,6"/>
+                                    <Border Height="5" CornerRadius="2.5" Background="#E8EEF5">
+                                        <Grid x:Name="LoadBarGrid">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="LoadBarFillCol" Width="0.05*"/>
+                                                <ColumnDefinition x:Name="LoadBarRestCol" Width="0.95*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" CornerRadius="2.5" Background="#0B3F7A"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
 
-                        <Border Grid.Column="0" Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="18,16">
+                            <!-- KPI 3: Package Power -->
+                            <Border Grid.Column="4" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,15">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="PowerSubText" DockPanel.Dock="Right" Text="RAPL" FontFamily="Consolas" FontSize="11" Foreground="#64748B"/>
+                                        <TextBlock Text="Package Power" FontSize="11.5" FontWeight="SemiBold" Foreground="#5B6B7F"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="PowerText" Text="--" FontFamily="Consolas" FontSize="29" FontWeight="Bold"
+                                               Foreground="#0E1D30" Margin="0,6,0,6"/>
+                                    <Border Height="5" CornerRadius="2.5" Background="#E8EEF5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="PowerBarFillCol" Width="0.05*"/>
+                                                <ColumnDefinition x:Name="PowerBarRestCol" Width="0.95*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" CornerRadius="2.5" Background="#B45309"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- KPI 4: Primary GPU / RAM -->
+                            <Border Grid.Column="6" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,15">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="KpiFourthBadge" DockPanel.Dock="Right" Text="--" FontFamily="Consolas" FontSize="11" Foreground="#64748B"/>
+                                        <TextBlock x:Name="KpiFourthTitle" Text="Graphics" FontSize="11.5" FontWeight="SemiBold" Foreground="#5B6B7F"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="KpiFourthValue" Text="--" FontFamily="Consolas" FontSize="29" FontWeight="Bold"
+                                               Foreground="#0E1D30" Margin="0,6,0,2"/>
+                                    <TextBlock x:Name="KpiFourthSub" Text="Waiting for adapter..." FontFamily="Consolas" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Live Rolling Telemetry History Chart -->
+                        <Border Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,16" Margin="0,0,0,18">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,14">
-                                    <CheckBox x:Name="ClickThroughBox" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                              Content="Lock" FontWeight="SemiBold" FontSize="12"
-                                              Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Border DockPanel.Dock="Right" CornerRadius="8" Background="#E9EEF5" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="ChartCpuTempBtn" Style="{StaticResource SegmentBtn}" Content="CPU Temp"
+                                                    Background="White" Foreground="#0E1D30" Click="ChartCpuTemp_Click"/>
+                                            <Button x:Name="ChartCpuLoadBtn" Style="{StaticResource SegmentBtn}" Content="CPU Load"
+                                                    Click="ChartCpuLoad_Click"/>
+                                            <Button x:Name="ChartPowerBtn" Style="{StaticResource SegmentBtn}" Content="Power (W)"
+                                                    Click="ChartPower_Click"/>
+                                            <Button x:Name="ChartGpuTempBtn" Style="{StaticResource SegmentBtn}" Content="GPU Temp"
+                                                    Click="ChartGpuTemp_Click"/>
+                                        </StackPanel>
+                                    </Border>
                                     <StackPanel>
-                                        <TextBlock Text="Click-Through Lock" FontSize="12.5" FontWeight="Bold" Foreground="#0E1D30"/>
-                                        <TextBlock Text="Passes clicks through to games" FontSize="10.5" Foreground="#64748B"/>
+                                        <TextBlock Text="Live Telemetry History" FontSize="14.5" FontWeight="Bold" Foreground="#0E1D30"/>
+                                        <TextBlock x:Name="ChartSummaryText" Text="Collecting rolling sensor samples..." FontFamily="Consolas"
+                                                   FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </DockPanel>
 
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock x:Name="OpacityPctText" DockPanel.Dock="Right" Text="82%" FontFamily="Consolas"
-                                               FontWeight="Bold" FontSize="12" Foreground="#0E1D30"/>
-                                    <TextBlock Text="Background Opacity" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
-                                </DockPanel>
-                                <Slider x:Name="OpacitySlider" Minimum="0.15" Maximum="1.0" TickFrequency="0.05"
-                                        Value="0.82" ValueChanged="OpacitySlider_ValueChanged" Margin="0,0,0,14"/>
-
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Reset Position"
-                                            Padding="10,4" FontSize="11" Click="ResetOverlayPos_Click"/>
-                                    <TextBlock Text="Coordinates" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center"/>
-                                </DockPanel>
+                                <Canvas x:Name="TelemetryCanvas" Height="175" Background="#FCFDFE" ClipToBounds="True"
+                                        SizeChanged="TelemetryCanvas_SizeChanged"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="18,16">
-                            <StackPanel>
-                                <DockPanel Margin="0,0,0,14">
-                                    <CheckBox x:Name="AutoColorBox" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                              Content="On" FontWeight="SemiBold" FontSize="12"
-                                              Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                                    <StackPanel>
-                                        <TextBlock Text="Dynamic Auto-Color" FontSize="12.5" FontWeight="Bold" Foreground="#0E1D30"/>
-                                        <TextBlock Text="Shifts green, blue, amber, and red by temp" FontSize="10.5" Foreground="#64748B"/>
-                                    </StackPanel>
-                                </DockPanel>
-
-                                <DockPanel Margin="0,0,0,10">
-                                    <TextBox x:Name="CustomColorBox" DockPanel.Dock="Right" Width="78" Text="#E2E8F0"
-                                             FontFamily="Consolas" FontSize="11.5" Padding="6,3"
-                                             BorderBrush="#CBD5E1" TextChanged="CustomColorBox_TextChanged"/>
-                                    <TextBlock Text="Custom Text Color" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="#334155" VerticalAlignment="Center"/>
-                                </DockPanel>
-
+                        <!-- Per-Core Thermals Section Header + Hybrid Filter -->
+                        <DockPanel Margin="0,0,0,10">
+                            <Border x:Name="CoreFilterBar" DockPanel.Dock="Right" CornerRadius="8" Background="#E4EAF1" Padding="3" Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Style="{StaticResource SwatchDot}" Background="#FFFFFF" Tag="#FFFFFF" Click="Swatch_Click"/>
-                                    <Button Style="{StaticResource SwatchDot}" Background="#34D399" Tag="#34D399" Click="Swatch_Click"/>
-                                    <Button Style="{StaticResource SwatchDot}" Background="#60A5FA" Tag="#60A5FA" Click="Swatch_Click"/>
-                                    <Button Style="{StaticResource SwatchDot}" Background="#FBBF24" Tag="#FBBF24" Click="Swatch_Click"/>
-                                    <Button Style="{StaticResource SwatchDot}" Background="#F87171" Tag="#F87171" Click="Swatch_Click"/>
-                                    <Button Style="{StaticResource SwatchDot}" Background="#A7F3D0" Tag="#A7F3D0" Click="Swatch_Click"/>
+                                    <Button x:Name="FilterAllBtn" Style="{StaticResource SegmentBtn}" Content="All"
+                                            Background="White" Foreground="#0E1D30" Click="FilterAll_Click"/>
+                                    <Button x:Name="FilterPBtn" Style="{StaticResource SegmentBtn}" Content="P-Cores"
+                                            Click="FilterP_Click"/>
+                                    <Button x:Name="FilterEBtn" Style="{StaticResource SegmentBtn}" Content="E-Cores"
+                                            Click="FilterE_Click"/>
                                 </StackPanel>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="Per-Core Temperatures &amp; Clocks" FontSize="14.5" FontWeight="Bold" Foreground="#0E1D30"/>
+                                <TextBlock x:Name="CpuSubText" Text="Scanning individual CPU cores..." FontSize="11.5" Foreground="#64748B"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <UniformGrid x:Name="CoreGrid" Columns="4" Margin="-5,0,-5,16"/>
+
+                        <!-- Subsystems Grid: GPU, RAM, Battery, FPS -->
+                        <Grid x:Name="SecondaryGrid"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ================= SENSORS & LOG TAB ================= -->
+                <ScrollViewer x:Name="SensorsPanel" Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Export CSV" Click="ExportCsv_Click"/>
+                            <StackPanel>
+                                <TextBlock Text="Sensors &amp; Telemetry Log" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
+                                <TextBlock x:Name="SensorsCountText" Text="Live sensor channels with session Min / Max / Avg." FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="0,0,0,6">
+                            <StackPanel>
+                                <Border Background="#F8FAFC" CornerRadius="11,11,0,0" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="18,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="Sensor" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F"/>
+                                        <TextBlock Grid.Column="1" Text="Group" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F"/>
+                                        <TextBlock Grid.Column="2" Text="Current" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="Min" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="4" Text="Max" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="5" Text="Status" FontSize="11" FontWeight="Bold" Foreground="#5B6B7F" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </Border>
+                                <StackPanel x:Name="SensorRowsPanel"/>
                             </StackPanel>
                         </Border>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
+                    </StackPanel>
+                </ScrollViewer>
 
-            <!-- ================= SYSTEM INFO TAB ================= -->
-            <ScrollViewer x:Name="SysInfoPanel" Grid.Row="3" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,14">
-                        <Button x:Name="CopySpecsBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}"
-                                Content="Copy Specs" Click="CopySpecs_Click"/>
-                        <StackPanel>
-                            <TextBlock Text="System Specifications" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
-                            <TextBlock Text="Collected locally from Windows WMI and registry APIs." FontSize="11.5"
-                                       Foreground="#64748B" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="18,8">
-                        <StackPanel x:Name="SysInfoRows"/>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ================= SETTINGS TAB ================= -->
-            <ScrollViewer x:Name="SettingsPanel" Grid.Row="3" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,14">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Reset Defaults"
-                                Click="ResetDefaults_Click"/>
-                        <StackPanel>
-                            <TextBlock Text="Preferences" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
-                            <TextBlock Text="Saved portably as settings.json right beside CorePulse.exe." FontSize="11.5"
-                                       Foreground="#64748B" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Border Background="White" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1" Padding="20,16" Margin="0,0,0,12">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,16">
-                                <Border DockPanel.Dock="Right" CornerRadius="8" Background="#E4EAF1" BorderBrush="#D8E1EB" BorderThickness="1" Padding="3">
+                <!-- ================= OVERLAY TAB ================= -->
+                <ScrollViewer x:Name="OverlayPanel" Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border CornerRadius="8" Background="#E4EAF1" Padding="3" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="UnitCBtn" Style="{StaticResource SegmentBtn}" Content="°C Celsius"
-                                                Background="White" Foreground="#0E1D30" Click="SetCelsius_Click"/>
-                                        <Button x:Name="UnitFBtn" Style="{StaticResource SegmentBtn}" Content="°F Fahrenheit"
-                                                Click="SetFahrenheit_Click"/>
+                                        <Button x:Name="LayoutStackedBtn" Style="{StaticResource SegmentBtn}" Content="Stacked"
+                                                Background="White" Foreground="#0E1D30" Click="SetStackedLayout_Click"/>
+                                        <Button x:Name="LayoutBarBtn" Style="{StaticResource SegmentBtn}" Content="Single-Line Bar"
+                                                Click="SetBarLayout_Click"/>
                                     </StackPanel>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Temperature Unit" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
-                                    <TextBlock Text="Applies to dashboard cards, tray tooltip, and overlay." FontSize="11" Foreground="#64748B"/>
-                                </StackPanel>
-                            </DockPanel>
+                                <Button x:Name="ShowHideOverlayBtn" Style="{StaticResource PrimaryBtn}" Content="Show Overlay"
+                                        Click="ToggleOverlay_Click"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Desktop Overlay Designer" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
+                                <TextBlock Text="Live preview of your transparent always-on-top overlay bar." FontSize="11.5"
+                                           Foreground="#64748B" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
 
-                            <Border Height="1" Background="#EDF1F5" Margin="0,0,0,16"/>
-
-                            <DockPanel Margin="0,0,0,16">
-                                <Border DockPanel.Dock="Right" CornerRadius="8" Background="#E4EAF1" BorderBrush="#D8E1EB" BorderThickness="1" Padding="3">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="Poll500Btn" Style="{StaticResource SegmentBtn}" Content="500ms" Click="SetPoll500_Click"/>
-                                        <Button x:Name="Poll1000Btn" Style="{StaticResource SegmentBtn}" Content="1s"
-                                                Background="White" Foreground="#0E1D30" Click="SetPoll1000_Click"/>
-                                        <Button x:Name="Poll2000Btn" Style="{StaticResource SegmentBtn}" Content="2s" Click="SetPoll2000_Click"/>
-                                    </StackPanel>
+                        <Border CornerRadius="14" Height="270" Margin="0,0,0,14" BorderBrush="#1C2A3B" BorderThickness="1">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#061221" Offset="0"/>
+                                    <GradientStop Color="#0B2240" Offset="0.55"/>
+                                    <GradientStop Color="#071529" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Border x:Name="PreviewOverlayCard" CornerRadius="8" BorderBrush="#33FFFFFF" BorderThickness="1"
+                                        Padding="16,12" Background="#CC0E1D30" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="28,28">
+                                    <StackPanel x:Name="PreviewOverlayStack" Orientation="Vertical"/>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Polling Interval" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
-                                    <TextBlock Text="How often hardware sensors refresh." FontSize="11" Foreground="#64748B"/>
+                                <TextBlock x:Name="PreviewPosText" Text="POS (28, 28)" FontFamily="Consolas" FontSize="10.5"
+                                           Foreground="#64748B" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,12"/>
+                                <TextBlock Text="Click Show Overlay (or green title-bar dot) to toggle live desktop bar" FontSize="10.5"
+                                           Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16,12"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,15" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource SecondaryBtn}" Content="Minimal" Padding="10,4" FontSize="11"
+                                                Click="PresetMinimal_Click" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource SecondaryBtn}" Content="Show All" Padding="10,4" FontSize="11"
+                                                Click="PresetAll_Click"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Overlay Items" FontSize="13.5" FontWeight="Bold" Foreground="#0E1D30"/>
+                                        <TextBlock Text="Toggle which sensors appear on the bar and stacked overlay." FontSize="11" Foreground="#64748B"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <WrapPanel>
+                                    <CheckBox x:Name="OvCpuTempBox" Style="{StaticResource MetricPill}" Content="CPU Temp" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvCpuUsageBox" Style="{StaticResource MetricPill}" Content="CPU %" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvCpuClockBox" Style="{StaticResource MetricPill}" Content="Clock (GHz)" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvCpuPowerBox" Style="{StaticResource MetricPill}" Content="Power (W)" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvGpuTempBox" Style="{StaticResource MetricPill}" Content="GPU Temp" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvGpuUsageBox" Style="{StaticResource MetricPill}" Content="GPU %" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvRamBox" Style="{StaticResource MetricPill}" Content="RAM" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvBatteryBox" Style="{StaticResource MetricPill}" Content="Battery" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                    <CheckBox x:Name="OvFpsBox" Style="{StaticResource MetricPill}" Content="FPS" Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,16">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,14">
+                                        <CheckBox x:Name="ClickThroughBox" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                  Content="Lock" FontWeight="SemiBold" FontSize="12"
+                                                  Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Click-Through Lock" FontSize="12.5" FontWeight="Bold" Foreground="#0E1D30"/>
+                                            <TextBlock Text="Passes clicks through to games" FontSize="10.5" Foreground="#64748B"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock x:Name="OpacityPctText" DockPanel.Dock="Right" Text="82%" FontFamily="Consolas"
+                                                   FontWeight="Bold" FontSize="12" Foreground="#0E1D30"/>
+                                        <TextBlock Text="Background Opacity" FontSize="12" FontWeight="SemiBold" Foreground="#334155"/>
+                                    </DockPanel>
+                                    <Slider x:Name="OpacitySlider" Minimum="0.15" Maximum="1.0" TickFrequency="0.05"
+                                            Value="0.82" ValueChanged="OpacitySlider_ValueChanged" Margin="0,0,0,14"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Reset Position"
+                                                Padding="10,4" FontSize="11" Click="ResetOverlayPos_Click"/>
+                                        <TextBlock Text="Coordinates" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Center"/>
+                                    </DockPanel>
                                 </StackPanel>
-                            </DockPanel>
+                            </Border>
 
-                            <Border Height="1" Background="#EDF1F5" Margin="0,0,0,16"/>
-
-                            <DockPanel Margin="0,0,0,16">
-                                <ComboBox x:Name="GpuModeCombo" DockPanel.Dock="Right" Width="150" VerticalAlignment="Center"
-                                          SelectionChanged="GpuModeCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Auto (Discrete)" Tag="Auto"/>
-                                    <ComboBoxItem Content="Discrete Only" Tag="DiscreteOnly"/>
-                                    <ComboBoxItem Content="Show All GPUs" Tag="ShowAll"/>
-                                    <ComboBoxItem Content="Hidden" Tag="Hidden"/>
-                                </ComboBox>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="GPU Visibility" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
-                                    <TextBlock Text="Choose which graphics adapters appear on Monitor." FontSize="11" Foreground="#64748B"/>
+                            <Border Grid.Column="2" Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="18,16">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,14">
+                                        <CheckBox x:Name="AutoColorBox" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                  Content="On" FontWeight="SemiBold" FontSize="12"
+                                                  Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Dynamic Auto-Color" FontSize="12.5" FontWeight="Bold" Foreground="#0E1D30"/>
+                                            <TextBlock Text="Shifts green, blue, amber, and red by temp" FontSize="10.5" Foreground="#64748B"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <TextBox x:Name="CustomColorBox" DockPanel.Dock="Right" Width="82" Text="#E2E8F0"
+                                                 FontFamily="Consolas" FontSize="11.5" Padding="6,3"
+                                                 BorderBrush="#CBD5E1" TextChanged="CustomColorBox_TextChanged"/>
+                                        <TextBlock Text="Custom Text Color" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="#334155" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource SwatchDot}" Background="#FFFFFF" Tag="#FFFFFF" Click="Swatch_Click"/>
+                                        <Button Style="{StaticResource SwatchDot}" Background="#34D399" Tag="#34D399" Click="Swatch_Click"/>
+                                        <Button Style="{StaticResource SwatchDot}" Background="#60A5FA" Tag="#60A5FA" Click="Swatch_Click"/>
+                                        <Button Style="{StaticResource SwatchDot}" Background="#FBBF24" Tag="#FBBF24" Click="Swatch_Click"/>
+                                        <Button Style="{StaticResource SwatchDot}" Background="#F87171" Tag="#F87171" Click="Swatch_Click"/>
+                                        <Button Style="{StaticResource SwatchDot}" Background="#A7F3D0" Tag="#A7F3D0" Click="Swatch_Click"/>
+                                    </StackPanel>
                                 </StackPanel>
-                            </DockPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
 
-                            <Border Height="1" Background="#EDF1F5" Margin="0,0,0,14"/>
+                <!-- ================= SYSTEM INFO TAB ================= -->
+                <ScrollViewer x:Name="SysInfoPanel" Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Copy Report" Click="CopySpecs_Click"/>
+                            <StackPanel>
+                                <TextBlock Text="System Specifications" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
+                                <TextBlock Text="Collected asynchronously from Windows WMI and registry APIs." FontSize="11.5"
+                                           Foreground="#64748B" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="20,8">
+                            <StackPanel x:Name="SysInfoRows"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
 
-                            <CheckBox x:Name="AlwaysOnTopBox" Content="Keep floating overlay always on top of other windows"
-                                      FontSize="12.5" FontWeight="Medium" Foreground="#0E1D30" Margin="0,0,0,10"
-                                      Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                            <CheckBox x:Name="MinimizeToTrayBox" Content="Hide to system tray when pressing the red dot"
-                                      FontSize="12.5" FontWeight="Medium" Foreground="#0E1D30"
-                                      Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                <!-- ================= SETTINGS TAB ================= -->
+                <ScrollViewer x:Name="SettingsPanel" Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Content="Reset Defaults"
+                                    Click="ResetDefaults_Click"/>
+                            <StackPanel>
+                                <TextBlock Text="Preferences" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
+                                <TextBlock Text="Saved portably as settings.json right beside CorePulse.exe." FontSize="11.5"
+                                           Foreground="#64748B" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Background="White" CornerRadius="12" BorderBrush="#DCE3EC" BorderThickness="1" Padding="22,18">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,16">
+                                    <Border DockPanel.Dock="Right" CornerRadius="8" Background="#E4EAF1" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="UnitCBtn" Style="{StaticResource SegmentBtn}" Content="°C Celsius"
+                                                    Background="White" Foreground="#0E1D30" Click="SetCelsius_Click"/>
+                                            <Button x:Name="UnitFBtn" Style="{StaticResource SegmentBtn}" Content="°F Fahrenheit"
+                                                    Click="SetFahrenheit_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Temperature Unit" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
+                                        <TextBlock Text="Applies to dashboard cards, chart, tray tooltip, and overlay." FontSize="11" Foreground="#64748B"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Height="1" Background="#EDF1F5" Margin="0,0,0,16"/>
+
+                                <DockPanel Margin="0,0,0,16">
+                                    <Border DockPanel.Dock="Right" CornerRadius="8" Background="#E4EAF1" Padding="3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="Poll500Btn" Style="{StaticResource SegmentBtn}" Content="500ms" Click="SetPoll500_Click"/>
+                                            <Button x:Name="Poll1000Btn" Style="{StaticResource SegmentBtn}" Content="1s"
+                                                    Background="White" Foreground="#0E1D30" Click="SetPoll1000_Click"/>
+                                            <Button x:Name="Poll2000Btn" Style="{StaticResource SegmentBtn}" Content="2s" Click="SetPoll2000_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Polling Interval" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
+                                        <TextBlock Text="How often hardware sensors refresh." FontSize="11" Foreground="#64748B"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Height="1" Background="#EDF1F5" Margin="0,0,0,16"/>
+
+                                <DockPanel Margin="0,0,0,16">
+                                    <ComboBox x:Name="GpuModeCombo" DockPanel.Dock="Right" Width="160" VerticalAlignment="Center"
+                                              SelectionChanged="GpuModeCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Auto (Discrete)" Tag="Auto"/>
+                                        <ComboBoxItem Content="Discrete Only" Tag="DiscreteOnly"/>
+                                        <ComboBoxItem Content="Show All GPUs" Tag="ShowAll"/>
+                                        <ComboBoxItem Content="Hidden" Tag="Hidden"/>
+                                    </ComboBox>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="GPU Visibility" FontSize="13" FontWeight="Bold" Foreground="#0E1D30"/>
+                                        <TextBlock Text="Choose which graphics adapters appear on Monitor." FontSize="11" Foreground="#64748B"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Height="1" Background="#EDF1F5" Margin="0,0,0,14"/>
+
+                                <CheckBox x:Name="AlwaysOnTopBox" Content="Keep floating overlay always on top of other windows"
+                                          FontSize="12.5" FontWeight="Medium" Foreground="#0E1D30" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                                <CheckBox x:Name="MinimizeToTrayBox" Content="Hide to system tray when pressing the red dot"
+                                          FontSize="12.5" FontWeight="Medium" Foreground="#0E1D30"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
         </Grid>
     </Border>
 </Window>

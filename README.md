@@ -4,7 +4,14 @@
 
 # CorePulse — .NET Framework 4.7.2 Hardware Monitor
 
-A lightweight, Core Temp-inspired Windows hardware monitor built with **WPF** targeting **x64 .NET Framework 4.7.2** and **LibreHardwareMonitorLib 0.9.6** (PawnIO driver backend).
+A modern, workstation-grade Windows hardware monitor built with **WPF** targeting **x64 .NET Framework 4.7.2** and **LibreHardwareMonitorLib 0.9.6** (PawnIO driver backend).
+
+## Key Features
+
+- **Workstation Dashboard (1180×800)**: Deep-navy sidebar navigation rail, 4-column hero KPI strip, live rolling history graph (CPU Temp / Load / Power / GPU Temp), per-core thermals grid with hybrid P/E filtering, and balanced GPU/RAM/Battery/FPS subsystem cards
+- **Sensors & Log Tab**: All live sensor channels with session Min/Max/Avg and one-click **Export CSV**
+- **Overlay Designer**: Live preview, Stacked / Single-Line Bar modes, metric toggle pills, opacity slider, color swatches, and Win32 `WS_EX_TRANSPARENT` click-through lock
+- **System Info & Settings**: Asynchronous WMI/Registry hardware inventory, °C/°F unit switch, polling speed, GPU visibility, tray minimization, and portable `settings.json`
 
 ## Key Technical Details
 
@@ -13,9 +20,6 @@ A lightweight, Core Temp-inspired Windows hardware monitor built with **WPF** ta
 - **Language Version**: C# 7.3 for broad Visual Studio / MSBuild compatibility
 - **Elevation UX**: Defaults to `asInvoker` in `app.manifest` and displays an in-app warning banner with a one-click **Restart as Administrator** button when low-level MSR sensors are restricted
 - **Game FPS Reading**: Read-only memory-mapped reader for `RTSSSharedMemoryV2` (zero DLL injection, anti-cheat friendly)
-- **Overlay Window**: Frameless transparent WPF window with Win32 `WS_EX_TRANSPARENT` click-through lock and system tray unlock safety hatch
-
-**[Try the Interactive Live Demo](https://kartiik-star.github.io/CorePulse-Demo/)**
 
 ## Build & Portable Folder (Windows 11)
 
@@ -42,28 +46,6 @@ Settings are stored portably as `settings.json` right beside `CorePulse.exe` (no
 
 Download `PawnIO_setup.exe` once from **https://github.com/namazso/PawnIO.Setup/releases** and place it in the same folder right next to `CorePulse.exe`. When PawnIO is missing on a Windows 11 PC, clicking **Install PawnIO** inside CorePulse launches your local `PawnIO_setup.exe` directly (otherwise it opens the official GitHub releases page).
 
-> **Note:** On Windows 11, `LibreHardwareMonitorLib 0.9.6` uses the **PawnIO** kernel driver for low-level CPU temperature and wattage sensors—Windows requires kernel drivers to be registered as a system service, so full per-core CPU temps still need administrator permission and PawnIO installed once per PC.
-
-## Quick Controls
-
-- **Green button** (top-right title bar): Toggle the desktop overlay on/off
-- **Yellow button**: Minimize window
-- **Red button**: Hide to system tray (double-click the tray icon to reopen)
-- **Overlay tab**: Live preview, Stacked / Single-Line Bar mode, metric toggle pills, opacity slider, color swatches, and click-through lock
-- **Settings tab**: Switch between °C/°F, change polling interval, GPU visibility, tray behavior, or reset defaults
-
-## GitHub Auto-Build & Releases
-
-This repo includes `.github/workflows/build.yml`, `.gitignore`, and `LICENSE`:
-
-1. On every push to `main`, GitHub Actions builds `CorePulse` on `windows-latest` and uploads `CorePulse-win-x64.zip` under the **Actions** tab.
-2. Push a version tag (for example `git tag v1.0.0 && git push origin v1.0.0`) to automatically create a GitHub Release with `CorePulse-win-x64.zip` attached.
-
 ## Code Signing Policy
 
 Windows release builds are currently unsigned while applying for free open-source code signing through **SignPath Foundation**. If Windows SmartScreen displays "Windows protected your PC" on first launch of a downloaded zip, click **More info → Run anyway** (or build from source using `dotnet build -c Release -p:Platform=x64`).
-
-- **Build provenance**: Official release artifacts are built exclusively from this repository's public GitHub Actions workflow (`.github/workflows/build.yml`).
-- **Scope**: Only first-party CorePulse binaries compiled from this repository will be signed; third-party installers such as PawnIO are not bundled or re-signed.
-- **Security**: Maintainer accounts require multi-factor authentication (MFA) on GitHub and SignPath.
-- **Approvers**: Project maintainer (Kartiik-Star).

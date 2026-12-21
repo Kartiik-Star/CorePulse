@@ -116,28 +116,18 @@ namespace CorePulse.Views
             }
 
             if (_settings.OverlayShowRam && snap.MemoryLoadPct.HasValue)
-            {
                 items.Add(Tuple.Create("RAM", $"{snap.MemoryLoadPct.Value:0}%", Brushes.White));
-            }
             if (_settings.OverlayShowBattery && snap.Battery != null && snap.Battery.IsPresent)
-            {
-                items.Add(Tuple.Create("BAT", $"{snap.Battery.Percent}%",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
-            }
+                items.Add(Tuple.Create("BAT", $"{snap.Battery.Percent}%", new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
             if (_settings.ShowFpsInOverlay && snap.Fps.HasValue)
-            {
-                items.Add(Tuple.Create("FPS", $"{snap.Fps.Value}",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
-            }
+                items.Add(Tuple.Create("FPS", $"{snap.Fps.Value}", new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
 
             if (items.Count == 0)
             {
                 MetricsPanel.Children.Add(new TextBlock
                 {
-                    Text = "CorePulse — no metrics selected",
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 11.5,
-                    Foreground = Brushes.SlateGray
+                    Text = "CorePulse — no metrics selected", FontFamily = new FontFamily("Consolas"),
+                    FontSize = 11.5, Foreground = Brushes.SlateGray
                 });
                 return;
             }
@@ -148,9 +138,7 @@ namespace CorePulse.Views
                 {
                     MetricsPanel.Children.Add(new TextBlock
                     {
-                        Text = "|",
-                        FontFamily = new FontFamily("Consolas"),
-                        FontSize = 12,
+                        Text = "|", FontFamily = new FontFamily("Consolas"), FontSize = 12,
                         Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569")),
                         Margin = new Thickness(10, 0, 10, 0)
                     });
@@ -163,21 +151,15 @@ namespace CorePulse.Views
                 };
                 row.Children.Add(new TextBlock
                 {
-                    Text = items[i].Item1,
-                    Width = isBar ? double.NaN : 42,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
+                    Text = items[i].Item1, Width = isBar ? double.NaN : 42,
+                    FontFamily = new FontFamily("Consolas"), FontSize = 12, FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
                     Margin = new Thickness(0, 0, isBar ? 6 : 12, 0)
                 });
                 row.Children.Add(new TextBlock
                 {
-                    Text = items[i].Item2,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 12,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = items[i].Item3
+                    Text = items[i].Item2, FontFamily = new FontFamily("Consolas"), FontSize = 12,
+                    FontWeight = FontWeights.Bold, Foreground = items[i].Item3
                 });
                 MetricsPanel.Children.Add(row);
             }

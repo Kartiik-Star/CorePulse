@@ -8,6 +8,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using Microsoft.Win32;
 using CorePulse.Helpers;
 using CorePulse.Models;
 using CorePulse.Services;
@@ -16,6 +18,17 @@ namespace CorePulse.Views
 {
     public partial class DashboardWindow : Window
     {
+        private class HistoryPoint
+        {
+            public DateTime Timestamp;
+            public double CpuTempC;
+            public double CpuLoadPct;
+            public double CpuPowerW;
+            public double? GpuTempC;
+        }
+
+        private const int MaxHistory = 60;
+        private readonly List<HistoryPoint> _history = new List<HistoryPoint>();
         private AppSettings _settings;
         private readonly HardwareMonitorService _monitor;
         private readonly SystemInfoService _sysInfo;
@@ -26,6 +39,7 @@ namespace CorePulse.Views
         private Dictionary<string, string> _sysInfoMap = new Dictionary<string, string>();
         private bool _loadingSettingsUi;
         private string _coreFilter = "all";
+        private string _chartMetric = "cpuTemp";
 
         public DashboardWindow(
             AppSettings settings,
@@ -91,7 +105,9 @@ namespace CorePulse.Views
 
                 AlwaysOnTopBox.IsChecked = _settings.OverlayAlwaysOnTop;
                 MinimizeToTrayBox.IsChecked = _settings.MinimizeToTray;
-                ShowHideOverlayBtn.Content = _settings.OverlayVisible ? "Hide Overlay" : "Show Overlay";
+                string ovLabel = _settings.OverlayVisible ? "Hide Overlay" : "Show Overlay";
+                ShowHideOverlayBtn.Content = ovLabel;
+                SidebarOverlayBtn.Content = ovLabel;
 
                 SetSegmentActive(LayoutStackedBtn, _settings.OverlayLayout == OverlayLayoutMode.Stacked);
                 SetSegmentActive(LayoutBarBtn, _settings.OverlayLayout == OverlayLayoutMode.SingleLineBar);
@@ -129,16 +145,16 @@ namespace CorePulse.Views
                     {
                         BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EDF1F5")),
                         BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0),
-                        Padding = new Thickness(0, 10, 0, 10)
+                        Padding = new Thickness(0, 11, 0, 11)
                     };
                     DockPanel dp = new DockPanel();
                     TextBlock keyTb = new TextBlock
                     {
                         Text = kv.Key,
-                        Width = 170,
+                        Width = 190,
                         FontSize = 12,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
+                        Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5B6B7F")),
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     DockPanel.SetDock(keyTb, Dock.Left);
@@ -173,6 +189,23 @@ namespace CorePulse.Views
             if (snap == null) return;
             _lastSnapshot = snap;
 
+            List<GpuMetric> visibleGpus = FilterVisibleGpus(snap.Gpus);
+            GpuMetric primaryGpu = visibleGpus.FirstOrDefault();
+
+            // Record rolling telemetry sample
+            if (_history.Count == 0 || (snap.Timestamp - _history[_history.Count - 1].Timestamp).TotalMilliseconds >= 400)
+            {
+                if (_history.Count >= MaxHistory) _history.RemoveAt(0);
+                _history.Add(new HistoryPoint
+                {
+                    Timestamp = snap.Timestamp,
+                    CpuTempC = snap.CpuPackageTempC ?? 0,
+                    CpuLoadPct = snap.CpuLoadPct ?? 0,
+                    CpuPowerW = snap.CpuPowerW ?? 0,
+                    GpuTempC = primaryGpu != null ? primaryGpu.TemperatureC : null
+                });
+            }
+
             bool showBanner = snap.DriverRequiresElevation || snap.MissingPawnIoDriver || !string.IsNullOrEmpty(snap.DiagnosticMessage);
             ElevationBanner.Visibility = showBanner ? Visibility.Visible : Visibility.Collapsed;
             DiagnosticText.Text = string.IsNullOrEmpty(snap.DiagnosticMessage)
@@ -182,8 +215,69 @@ namespace CorePulse.Views
             InstallPawnIoBtn.Visibility = snap.MissingPawnIoDriver ? Visibility.Visible : Visibility.Collapsed;
 
             double tjMax = snap.TjMaxC ?? 100.0;
-            CpuNameText.Text = string.IsNullOrWhiteSpace(snap.CpuName) ? "Processor" : snap.CpuName;
+            string cpuTitle = string.IsNullOrWhiteSpace(snap.CpuName) ? "Processor" : snap.CpuName;
+            HeaderSubText.Text = $"{cpuTitle} · Polling {_settings.PollingIntervalMs}ms · {_history.Count} samples";
 
+            // Hero KPI 1: CPU Package
+            PkgTempText.Text = snap.CpuPackageTempC.HasValue
+                ? ThermalColorHelper.FormatTemp(snap.CpuPackageTempC.Value, _settings.Unit)
+                : "--";
+            Brush pkgBrush = snap.CpuPackageTempC.HasValue
+                ? ThermalColorHelper.GetDashboardBrush(snap.CpuPackageTempC.Value, tjMax)
+                : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+            PkgTempText.Foreground = pkgBrush;
+            KpiCpuStatusText.Text = snap.CpuPackageTempC.HasValue ? GetThermalStatus(snap.CpuPackageTempC.Value) : "Restricted";
+            KpiCpuStatusText.Foreground = pkgBrush;
+            if (snap.TjMaxC.HasValue && snap.CpuPackageTempC.HasValue)
+            {
+                double headroom = Math.Max(0, snap.TjMaxC.Value - snap.CpuPackageTempC.Value);
+                TjMaxSubText.Text = $"Tj. Max {ThermalColorHelper.FormatTemp(snap.TjMaxC.Value, _settings.Unit)} · {ThermalColorHelper.FormatTemp(headroom, _settings.Unit)} left";
+            }
+            else
+            {
+                TjMaxSubText.Text = snap.TjMaxC.HasValue ? $"Tj. Max {ThermalColorHelper.FormatTemp(snap.TjMaxC.Value, _settings.Unit)}" : "Needs PawnIO";
+            }
+
+            // Hero KPI 2: CPU Load
+            CpuClockText.Text = snap.CpuClockGhz.HasValue ? $"{snap.CpuClockGhz.Value:0.0} GHz" : "-- GHz";
+            double loadVal = snap.CpuLoadPct.HasValue ? Math.Max(0, Math.Min(100, snap.CpuLoadPct.Value)) : 0;
+            LoadText.Text = snap.CpuLoadPct.HasValue ? $"{Math.Round(loadVal):0}%" : "--";
+            double loadRatio = Math.Max(0.02, Math.Min(1.0, loadVal / 100.0));
+            LoadBarFillCol.Width = new GridLength(loadRatio, GridUnitType.Star);
+            LoadBarRestCol.Width = new GridLength(Math.Max(0.001, 1.0 - loadRatio), GridUnitType.Star);
+
+            // Hero KPI 3: Package Power
+            PowerText.Text = snap.CpuPowerW.HasValue ? $"{Math.Round(snap.CpuPowerW.Value):0}W" : "--";
+            PowerSubText.Text = snap.CpuPowerW.HasValue ? "Live RAPL" : "Unavailable";
+            double pwrRatio = snap.CpuPowerW.HasValue ? Math.Max(0.02, Math.Min(1.0, snap.CpuPowerW.Value / 180.0)) : 0.02;
+            PowerBarFillCol.Width = new GridLength(pwrRatio, GridUnitType.Star);
+            PowerBarRestCol.Width = new GridLength(Math.Max(0.001, 1.0 - pwrRatio), GridUnitType.Star);
+
+            // Hero KPI 4: Primary GPU or System Memory
+            if (primaryGpu != null)
+            {
+                KpiFourthTitle.Text = primaryGpu.IsDiscrete ? "Discrete GPU" : "Integrated GPU";
+                KpiFourthBadge.Text = primaryGpu.LoadPct.HasValue ? $"{primaryGpu.LoadPct.Value:0}%" : "Active";
+                KpiFourthValue.Text = primaryGpu.TemperatureC.HasValue
+                    ? ThermalColorHelper.FormatTemp(primaryGpu.TemperatureC.Value, _settings.Unit)
+                    : "--";
+                KpiFourthValue.Foreground = primaryGpu.TemperatureC.HasValue
+                    ? ThermalColorHelper.GetDashboardBrush(primaryGpu.TemperatureC.Value, 95)
+                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30"));
+                KpiFourthSub.Text = primaryGpu.VramUsedGb.HasValue && primaryGpu.VramTotalGb.HasValue
+                    ? $"{primaryGpu.VramUsedGb.Value:0.0}/{primaryGpu.VramTotalGb.Value:0} GB VRAM"
+                    : primaryGpu.Name;
+            }
+            else
+            {
+                KpiFourthTitle.Text = "System Memory";
+                KpiFourthBadge.Text = snap.MemoryTotalGb.HasValue ? $"{snap.MemoryTotalGb.Value:0} GB" : "RAM";
+                KpiFourthValue.Text = snap.MemoryLoadPct.HasValue ? $"{snap.MemoryLoadPct.Value:0}%" : "--";
+                KpiFourthValue.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30"));
+                KpiFourthSub.Text = snap.MemoryUsedGb.HasValue ? $"{snap.MemoryUsedGb.Value:0.0} GB in use" : "Physical memory";
+            }
+
+            // Hybrid P/E Filter & Per-Core Grid
             int pCount = snap.Cores.Count(c => c.Label.IndexOf("(P)", StringComparison.OrdinalIgnoreCase) >= 0);
             int eCount = snap.Cores.Count(c => c.Label.IndexOf("(E)", StringComparison.OrdinalIgnoreCase) >= 0);
             bool hasHybrid = pCount > 0 && eCount > 0;
@@ -204,54 +298,26 @@ namespace CorePulse.Views
 
             CpuSubText.Text = snap.Cores.Count > 0
                 ? (hasHybrid
-                    ? $"{snap.Cores.Count} cores tracked individually ({pCount}P + {eCount}E) · Each core reports its own temp & load"
-                    : $"{snap.Cores.Count} CPU sensor(s) active · Per-core monitoring")
+                    ? $"{snap.Cores.Count} cores tracked ({pCount}P + {eCount}E) · Relative to {ThermalColorHelper.FormatTemp(tjMax, _settings.Unit)} Tj. Max"
+                    : $"{snap.Cores.Count} CPU sensor(s) active · Relative to {ThermalColorHelper.FormatTemp(tjMax, _settings.Unit)} Tj. Max")
                 : "No per-core temperature sensors returned — check banner above";
 
-            PkgTempText.Text = snap.CpuPackageTempC.HasValue
-                ? ThermalColorHelper.FormatTemp(snap.CpuPackageTempC.Value, _settings.Unit)
-                : "--";
-            PkgTempText.Foreground = snap.CpuPackageTempC.HasValue
-                ? ThermalColorHelper.GetDashboardBrush(snap.CpuPackageTempC.Value, tjMax)
-                : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
-
-            CpuClockText.Text = snap.CpuClockGhz.HasValue ? $"{snap.CpuClockGhz.Value:0.0} GHz" : "-- GHz";
-            PowerText.Text = snap.CpuPowerW.HasValue ? $"{Math.Round(snap.CpuPowerW.Value):0}W" : "--";
-            PowerSubText.Text = snap.CpuPowerW.HasValue ? "Live package draw" : "Power unavailable";
-
-            TjMaxText.Text = snap.TjMaxC.HasValue ? ThermalColorHelper.FormatTemp(snap.TjMaxC.Value, _settings.Unit) : "--";
-            if (snap.TjMaxC.HasValue && snap.CpuPackageTempC.HasValue)
-            {
-                double headroom = Math.Max(0, snap.TjMaxC.Value - snap.CpuPackageTempC.Value);
-                TjMaxSubText.Text = $"{ThermalColorHelper.FormatTemp(headroom, _settings.Unit)} headroom";
-            }
-            else
-            {
-                TjMaxSubText.Text = snap.TjMaxC.HasValue ? "Thermal ceiling" : "Needs PawnIO";
-            }
-
-            LoadText.Text = snap.CpuLoadPct.HasValue ? $"{Math.Round(snap.CpuLoadPct.Value):0}%" : "--";
-            LoadSubText.Text = snap.CpuPackageTempC.HasValue
-                ? $"Pkg {ThermalColorHelper.FormatTemp(snap.CpuPackageTempC.Value, _settings.Unit)}"
-                : "CPU utilization";
-
-            // Filtered Core Cards
             List<CoreMetric> visibleCores = snap.Cores;
             if (hasHybrid && _coreFilter == "p")
                 visibleCores = snap.Cores.Where(c => c.Label.IndexOf("(P)", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             else if (hasHybrid && _coreFilter == "e")
                 visibleCores = snap.Cores.Where(c => c.Label.IndexOf("(E)", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
 
-            CoreGrid.Columns = visibleCores.Count > 4 ? 4 : Math.Max(1, Math.Min(2, visibleCores.Count));
+            CoreGrid.Columns = visibleCores.Count > 4 ? 4 : Math.Max(1, Math.Min(4, visibleCores.Count));
             CoreGrid.Children.Clear();
             foreach (CoreMetric core in visibleCores)
             {
-                CoreGrid.Children.Add(BuildCoreCard(core, tjMax, visibleCores.Count > 4));
+                CoreGrid.Children.Add(BuildCoreCard(core, tjMax));
             }
 
-            // Secondary Cards (GPU, RAM, Battery, FPS) in a balanced 2-column Grid
+            // Secondary Subsystems Grid
             List<Border> cards = new List<Border>();
-            foreach (GpuMetric gpu in FilterVisibleGpus(snap.Gpus))
+            foreach (GpuMetric gpu in visibleGpus)
             {
                 string tempStr = gpu.TemperatureC.HasValue ? ThermalColorHelper.FormatTemp(gpu.TemperatureC.Value, _settings.Unit) : "--";
                 string status = gpu.TemperatureC.HasValue ? GetThermalStatus(gpu.TemperatureC.Value) : "Active";
@@ -264,16 +330,18 @@ namespace CorePulse.Views
                 if (gpu.ClockMhz.HasValue) parts.Add($"{gpu.ClockMhz.Value:0} MHz");
                 if (gpu.PowerW.HasValue) parts.Add($"{gpu.PowerW.Value:0}W");
                 if (gpu.VramUsedGb.HasValue && gpu.VramTotalGb.HasValue)
-                    parts.Add($"{gpu.VramUsedGb.Value:0.0}/{gpu.VramTotalGb.Value:0} GB");
+                    parts.Add($"{gpu.VramUsedGb.Value:0.0}/{gpu.VramTotalGb.Value:0} GB VRAM");
                 else if (gpu.VramTotalGb.HasValue)
                     parts.Add($"{gpu.VramTotalGb.Value:0} GB VRAM");
 
-                string detail = parts.Count > 0 ? string.Join(" · ", parts) : "Graphics adapter detected";
+                double vramRatio = (gpu.VramUsedGb.HasValue && gpu.VramTotalGb.HasValue && gpu.VramTotalGb.Value > 0)
+                    ? gpu.VramUsedGb.Value / gpu.VramTotalGb.Value
+                    : 0;
                 cards.Add(BuildSecondaryCard(
-                    gpu.IsDiscrete ? "GPU" : "iGPU",
-                    "#EEF2FF", "#4338CA",
-                    gpu.IsDiscrete ? "DISCRETE GPU" : "INTEGRATED GPU",
-                    gpu.Name, detail, tempStr, status, tempBrush));
+                    gpu.IsDiscrete ? "GPU" : "iGPU", "#EEF2FF", "#4338CA",
+                    gpu.IsDiscrete ? "Discrete GPU" : "Integrated GPU",
+                    gpu.Name, parts.Count > 0 ? string.Join(" · ", parts) : "Graphics adapter detected",
+                    tempStr, status, tempBrush, vramRatio, "#1652A8"));
             }
 
             if (snap.MemoryUsedGb.HasValue || snap.MemoryTotalGb.HasValue)
@@ -282,10 +350,13 @@ namespace CorePulse.Views
                 string ramTitle = snap.MemoryUsedGb.HasValue && snap.MemoryTotalGb.HasValue
                     ? $"{snap.MemoryUsedGb.Value:0.0} / {snap.MemoryTotalGb.Value:0.0} GB"
                     : "System RAM";
+                double ramRatio = snap.MemoryLoadPct.HasValue ? snap.MemoryLoadPct.Value / 100.0 : 0;
                 cards.Add(BuildSecondaryCard(
                     "RAM", "#ECFDF5", "#047857",
-                    "SYSTEM MEMORY", ramTitle, "Physical memory", ramVal, "In use",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30"))));
+                    "System Memory", ramTitle, "Physical RAM committed & active",
+                    ramVal, "In use",
+                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30")),
+                    ramRatio, "#0B3F7A"));
             }
 
             if (snap.Battery != null && snap.Battery.IsPresent)
@@ -293,48 +364,235 @@ namespace CorePulse.Views
                 string state = snap.Battery.IsCharging ? "Charging on AC" : "Discharging";
                 cards.Add(BuildSecondaryCard(
                     "BAT", "#FEF3C7", "#B45309",
-                    "BATTERY", state, "Windows Power Status", $"{snap.Battery.Percent}%",
-                    snap.Battery.IsCharging ? "Plugged in" : "On battery",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30"))));
+                    "Battery", state, "Windows Power Status",
+                    $"{snap.Battery.Percent}%", snap.Battery.IsCharging ? "Plugged in" : "On battery",
+                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1F7A4C")),
+                    snap.Battery.Percent / 100.0, "#1F7A4C"));
             }
 
             if (snap.Fps.HasValue)
             {
                 cards.Add(BuildSecondaryCard(
                     "FPS", "#F0FDF4", "#15803D",
-                    "GAME FPS", "Foreground App", "RTSS Shared Memory",
+                    "Game FPS", "Foreground App", "RTSS Shared Memory · Zero DLL injection",
                     $"{snap.Fps.Value}", "FPS",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1F7A4C"))));
+                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1F7A4C")),
+                    0, "#1F7A4C"));
             }
 
             BuildSecondaryGrid(cards);
+            RenderHistoryChart();
+            UpdateSensorsTable(snap, visibleGpus);
             UpdateOverlayPreview(snap);
         }
 
-        private Border BuildCoreCard(CoreMetric core, double tjMax, bool compact)
+        private void RenderHistoryChart()
+        {
+            if (TelemetryCanvas == null) return;
+            TelemetryCanvas.Children.Clear();
+
+            double w = TelemetryCanvas.ActualWidth;
+            double h = TelemetryCanvas.ActualHeight;
+            if (w < 80 || h < 60) return;
+
+            SetSegmentActive(ChartCpuTempBtn, _chartMetric == "cpuTemp");
+            SetSegmentActive(ChartCpuLoadBtn, _chartMetric == "cpuLoad");
+            SetSegmentActive(ChartPowerBtn, _chartMetric == "cpuPower");
+            SetSegmentActive(ChartGpuTempBtn, _chartMetric == "gpuTemp");
+
+            double padL = 46;
+            double padR = 14;
+            double padT = 14;
+            double padB = 22;
+            double plotW = w - padL - padR;
+            double plotH = h - padT - padB;
+
+            List<double> vals = new List<double>();
+            string unit = "%";
+            double minScale = 0;
+            double maxScale = 100;
+            string strokeHex = "#1652A8";
+            byte fillA = 34, fillR = 22, fillG = 82, fillB = 168;
+
+            foreach (HistoryPoint p in _history)
+            {
+                if (_chartMetric == "cpuLoad") vals.Add(p.CpuLoadPct);
+                else if (_chartMetric == "cpuPower") vals.Add(p.CpuPowerW);
+                else if (_chartMetric == "gpuTemp") vals.Add(ToDisplayTemp(p.GpuTempC ?? 0));
+                else vals.Add(ToDisplayTemp(p.CpuTempC));
+            }
+
+            if (_chartMetric == "cpuTemp" || _chartMetric == "gpuTemp")
+            {
+                unit = _settings.Unit == TemperatureUnit.Fahrenheit ? "°F" : "°C";
+                minScale = _settings.Unit == TemperatureUnit.Fahrenheit ? 68 : 20;
+                maxScale = _settings.Unit == TemperatureUnit.Fahrenheit ? 220 : 105;
+            }
+            else if (_chartMetric == "cpuPower")
+            {
+                unit = "W";
+                strokeHex = "#B45309";
+                fillR = 180; fillG = 83; fillB = 9;
+                double peak = vals.Count > 0 ? Math.Max(100, vals.Max() * 1.25) : 120;
+                maxScale = Math.Ceiling(peak / 20.0) * 20.0;
+            }
+
+            // Grid lines & Y-axis labels
+            for (int step = 0; step <= 4; step++)
+            {
+                double t = step / 4.0;
+                double y = padT + plotH - (t * plotH);
+                double labelVal = minScale + (maxScale - minScale) * t;
+
+                Line gridLine = new Line
+                {
+                    X1 = padL, X2 = w - padR, Y1 = y, Y2 = y,
+                    Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E8EEF5")),
+                    StrokeThickness = 1
+                };
+                TelemetryCanvas.Children.Add(gridLine);
+
+                TextBlock lbl = new TextBlock
+                {
+                    Text = $"{Math.Round(labelVal):0}{unit}",
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 10,
+                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7B8A9C"))
+                };
+                Canvas.SetLeft(lbl, 2);
+                Canvas.SetTop(lbl, y - 7);
+                TelemetryCanvas.Children.Add(lbl);
+            }
+
+            if (vals.Count == 0) return;
+            ChartSummaryText.Text = $"Current {Math.Round(vals.Last()):0}{unit} · Min {Math.Round(vals.Min()):0}{unit} · Avg {Math.Round(vals.Average()):0}{unit} · Max {Math.Round(vals.Max()):0}{unit} ({vals.Count} samples)";
+
+            PointCollection linePts = new PointCollection();
+            PointCollection areaPts = new PointCollection();
+            areaPts.Add(new Point(padL, padT + plotH));
+
+            for (int i = 0; i < vals.Count; i++)
+            {
+                double x = vals.Count <= 1 ? padL + plotW : padL + (i / (double)(vals.Count - 1)) * plotW;
+                double clamped = Math.Max(minScale, Math.Min(maxScale, vals[i]));
+                double ratio = (clamped - minScale) / Math.Max(1.0, maxScale - minScale);
+                double y = padT + plotH - ratio * plotH;
+                linePts.Add(new Point(x, y));
+                areaPts.Add(new Point(x, y));
+            }
+            areaPts.Add(new Point(padL + plotW, padT + plotH));
+
+            Polygon area = new Polygon
+            {
+                Points = areaPts,
+                Fill = new SolidColorBrush(Color.FromArgb(fillA, fillR, fillG, fillB))
+            };
+            TelemetryCanvas.Children.Add(area);
+
+            Polyline line = new Polyline
+            {
+                Points = linePts,
+                Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString(strokeHex)),
+                StrokeThickness = 2.2,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            TelemetryCanvas.Children.Add(line);
+        }
+
+        private void UpdateSensorsTable(HardwareSnapshot snap, List<GpuMetric> visibleGpus)
+        {
+            if (SensorRowsPanel == null) return;
+            SensorRowsPanel.Children.Clear();
+            int count = 0;
+
+            void AddRow(string name, string group, string cur, string min, string max, string status, Brush statusBrush)
+            {
+                Border row = new Border
+                {
+                    BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EEF2F6")),
+                    BorderThickness = new Thickness(0, count == 0 ? 0 : 1, 0, 0),
+                    Padding = new Thickness(18, 9, 18, 9)
+                };
+                Grid g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                TextBlock t0 = new TextBlock { Text = name, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30")), TextTrimming = TextTrimming.CharacterEllipsis };
+                TextBlock t1 = new TextBlock { Text = group, FontSize = 11.5, Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")) };
+                TextBlock t2 = new TextBlock { Text = cur, FontFamily = new FontFamily("Consolas"), FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30")), HorizontalAlignment = HorizontalAlignment.Right };
+                TextBlock t3 = new TextBlock { Text = min, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")), HorizontalAlignment = HorizontalAlignment.Right };
+                TextBlock t4 = new TextBlock { Text = max, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")), HorizontalAlignment = HorizontalAlignment.Right };
+                TextBlock t5 = new TextBlock { Text = status, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = statusBrush, HorizontalAlignment = HorizontalAlignment.Right };
+
+                Grid.SetColumn(t0, 0); Grid.SetColumn(t1, 1); Grid.SetColumn(t2, 2);
+                Grid.SetColumn(t3, 3); Grid.SetColumn(t4, 4); Grid.SetColumn(t5, 5);
+                g.Children.Add(t0); g.Children.Add(t1); g.Children.Add(t2);
+                g.Children.Add(t3); g.Children.Add(t4); g.Children.Add(t5);
+                row.Child = g;
+                SensorRowsPanel.Children.Add(row);
+                count++;
+            }
+
+            Brush okBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1F7A4C"));
+            double tjMax = snap.TjMaxC ?? 100;
+
+            if (snap.CpuPackageTempC.HasValue)
+                AddRow("CPU Package Temperature", "CPU", ThermalColorHelper.FormatTemp(snap.CpuPackageTempC.Value, _settings.Unit), "—", ThermalColorHelper.FormatTemp(tjMax, _settings.Unit), GetThermalStatus(snap.CpuPackageTempC.Value), ThermalColorHelper.GetDashboardBrush(snap.CpuPackageTempC.Value, tjMax));
+            if (snap.CpuLoadPct.HasValue)
+                AddRow("CPU Total Utilization", "CPU", $"{snap.CpuLoadPct.Value:0}%", "—", "100%", snap.CpuLoadPct.Value >= 85 ? "Heavy" : "Nominal", okBrush);
+            if (snap.CpuPowerW.HasValue)
+                AddRow("CPU Package Power", "Power", $"{snap.CpuPowerW.Value:0} W", "—", "—", "Live", okBrush);
+
+            foreach (CoreMetric c in snap.Cores)
+            {
+                AddRow($"{c.Label} ({c.ClockMhz / 1000.0:0.0} GHz · {c.LoadPct:0}%)", "CPU",
+                    ThermalColorHelper.FormatTemp(c.TemperatureC, _settings.Unit),
+                    ThermalColorHelper.FormatTemp(c.MinTempC, _settings.Unit),
+                    ThermalColorHelper.FormatTemp(c.MaxTempC, _settings.Unit),
+                    GetThermalStatus(c.TemperatureC),
+                    ThermalColorHelper.GetDashboardBrush(c.TemperatureC, tjMax));
+            }
+            foreach (GpuMetric g in visibleGpus)
+            {
+                if (g.TemperatureC.HasValue)
+                    AddRow($"{g.Name} — Temperature", "GPU", ThermalColorHelper.FormatTemp(g.TemperatureC.Value, _settings.Unit), "—", "95°C", GetThermalStatus(g.TemperatureC.Value), ThermalColorHelper.GetDashboardBrush(g.TemperatureC.Value, 95));
+                if (g.LoadPct.HasValue)
+                    AddRow($"{g.Name} — 3D Engine", "GPU", $"{g.LoadPct.Value:0}%", "—", "100%", "Active", new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B3F7A")));
+            }
+            if (snap.MemoryUsedGb.HasValue && snap.MemoryTotalGb.HasValue)
+            {
+                AddRow("Physical System Memory", "Memory", $"{snap.MemoryUsedGb.Value:0.0} GB", "—", $"{snap.MemoryTotalGb.Value:0.0} GB", $"{snap.MemoryLoadPct:0}%", okBrush);
+            }
+
+            SensorsCountText.Text = $"{count} active sensor channels · {_history.Count} rolling samples ready for CSV export.";
+        }
+
+        private Border BuildCoreCard(CoreMetric core, double tjMax)
         {
             SolidColorBrush accent = ThermalColorHelper.GetDashboardBrush(core.TemperatureC, tjMax);
-            double ratio = Math.Max(0.02, Math.Min(1.0, core.TemperatureC / Math.Max(tjMax, 50)));
+            double ratio = Math.Max(0.03, Math.Min(1.0, core.TemperatureC / Math.Max(tjMax, 50)));
 
             Border card = new Border
             {
                 Background = Brushes.White,
                 CornerRadius = new CornerRadius(11),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DCE3EC")),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(compact ? 12 : 16, compact ? 11 : 14, compact ? 12 : 16, compact ? 10 : 13),
-                Margin = new Thickness(4)
+                Padding = new Thickness(15, 13, 15, 12),
+                Margin = new Thickness(5)
             };
 
             StackPanel stack = new StackPanel();
-
-            // Row 1: Label + Load %
             DockPanel topRow = new DockPanel();
             TextBlock loadTb = new TextBlock
             {
                 Text = $"{Math.Round(core.LoadPct):0}%",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 10.5,
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B3F7A"))
             };
@@ -343,21 +601,20 @@ namespace CorePulse.Views
             topRow.Children.Add(new TextBlock
             {
                 Text = core.Label,
-                FontSize = 10,
+                FontSize = 10.5,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7A889B"))
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5B6B7F"))
             });
             stack.Children.Add(topRow);
 
-            // Row 2: Big Temp + Clock GHz
-            DockPanel midRow = new DockPanel { Margin = new Thickness(0, 4, 0, 7) };
+            DockPanel midRow = new DockPanel { Margin = new Thickness(0, 5, 0, 8) };
             if (core.ClockMhz > 0)
             {
                 TextBlock clkTb = new TextBlock
                 {
                     Text = $"{core.ClockMhz / 1000.0:0.0} GHz",
                     FontFamily = new FontFamily("Consolas"),
-                    FontSize = compact ? 10.5 : 11.5,
+                    FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
                     VerticalAlignment = VerticalAlignment.Bottom,
@@ -370,40 +627,34 @@ namespace CorePulse.Views
             {
                 Text = ThermalColorHelper.FormatTemp(core.TemperatureC, _settings.Unit),
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = compact ? 22 : 28,
+                FontSize = 24,
                 FontWeight = FontWeights.Bold,
                 Foreground = accent
             });
             stack.Children.Add(midRow);
 
-            // Row 3: Sleek Rounded Progress Bar (no ugly Aero green blocks!)
             Border track = new Border
             {
                 Height = 5,
                 CornerRadius = new CornerRadius(2.5),
                 Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E8EEF5")),
-                Margin = new Thickness(0, 0, 0, 7)
+                Margin = new Thickness(0, 0, 0, 8)
             };
             Grid barGrid = new Grid();
             barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ratio, GridUnitType.Star) });
             barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, 1.0 - ratio), GridUnitType.Star) });
-            Border fill = new Border
-            {
-                CornerRadius = new CornerRadius(2.5),
-                Background = accent
-            };
+            Border fill = new Border { CornerRadius = new CornerRadius(2.5), Background = accent };
             Grid.SetColumn(fill, 0);
             barGrid.Children.Add(fill);
             track.Child = barGrid;
             stack.Children.Add(track);
 
-            // Row 4: Min · Max
             stack.Children.Add(new TextBlock
             {
-                Text = $"Min {ThermalColorHelper.FormatTemp(core.MinTempC, _settings.Unit)}  ·  Max {ThermalColorHelper.FormatTemp(core.MaxTempC, _settings.Unit)}",
+                Text = $"Min {ThermalColorHelper.FormatTemp(core.MinTempC, _settings.Unit)}  ·  Avg {ThermalColorHelper.FormatTemp(core.AvgTempC, _settings.Unit)}  ·  Max {ThermalColorHelper.FormatTemp(core.MaxTempC, _settings.Unit)}",
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 9.5,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"))
+                FontSize = 10,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"))
             });
 
             card.Child = stack;
@@ -413,16 +664,17 @@ namespace CorePulse.Views
         private Border BuildSecondaryCard(
             string badgeText, string badgeBg, string badgeFg,
             string kicker, string title, string detail,
-            string bigValue, string subValue, Brush valueBrush)
+            string bigValue, string subValue, Brush valueBrush,
+            double barRatio, string barColorHex)
         {
             Border card = new Border
             {
                 Background = Brushes.White,
                 CornerRadius = new CornerRadius(12),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0")),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DCE3EC")),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(15, 13, 15, 13),
-                Margin = new Thickness(4)
+                Padding = new Thickness(16, 14, 16, 14),
+                Margin = new Thickness(5)
             };
 
             DockPanel dock = new DockPanel();
@@ -431,7 +683,7 @@ namespace CorePulse.Views
             {
                 Text = bigValue,
                 FontFamily = new FontFamily("Consolas"),
-                FontSize = 20,
+                FontSize = 22,
                 FontWeight = FontWeights.Bold,
                 Foreground = valueBrush,
                 HorizontalAlignment = HorizontalAlignment.Right
@@ -439,7 +691,7 @@ namespace CorePulse.Views
             right.Children.Add(new TextBlock
             {
                 Text = subValue,
-                FontSize = 10,
+                FontSize = 10.5,
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
                 HorizontalAlignment = HorizontalAlignment.Right
             });
@@ -449,49 +701,58 @@ namespace CorePulse.Views
             StackPanel leftRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Border badge = new Border
             {
-                Width = 38,
-                Height = 38,
-                CornerRadius = new CornerRadius(9),
+                Width = 40, Height = 40, CornerRadius = new CornerRadius(10),
                 Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(badgeBg)),
-                Margin = new Thickness(0, 0, 11, 0)
+                Margin = new Thickness(0, 0, 12, 0)
             };
             badge.Child = new TextBlock
             {
-                Text = badgeText,
-                FontSize = 9.5,
-                FontWeight = FontWeights.Bold,
+                Text = badgeText, FontSize = 10, FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(badgeFg)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             leftRow.Children.Add(badge);
 
             StackPanel textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             textCol.Children.Add(new TextBlock
             {
-                Text = kicker,
-                FontSize = 9.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7A889B"))
+                Text = kicker, FontSize = 10.5, FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5B6B7F"))
             });
             textCol.Children.Add(new TextBlock
             {
-                Text = title,
-                FontSize = 12.5,
-                FontWeight = FontWeights.Bold,
+                Text = title, FontSize = 13, FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1D30")),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 240
+                TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 280
             });
             textCol.Children.Add(new TextBlock
             {
-                Text = detail,
-                FontSize = 10.5,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
+                Text = detail, FontSize = 10.5,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
                 Margin = new Thickness(0, 1, 0, 0)
             });
-            leftRow.Children.Add(textCol);
 
+            if (barRatio > 0)
+            {
+                double clamped = Math.Max(0.03, Math.Min(1.0, barRatio));
+                Border track = new Border
+                {
+                    Height = 4, Width = 200, HorizontalAlignment = HorizontalAlignment.Left,
+                    CornerRadius = new CornerRadius(2),
+                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E8EEF5")),
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                Grid g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(clamped, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, 1.0 - clamped), GridUnitType.Star) });
+                Border fill = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(barColorHex)) };
+                Grid.SetColumn(fill, 0);
+                g.Children.Add(fill);
+                track.Child = g;
+                textCol.Children.Add(track);
+            }
+
+            leftRow.Children.Add(textCol);
             dock.Children.Add(leftRow);
             card.Child = dock;
             return card;
@@ -502,7 +763,7 @@ namespace CorePulse.Views
             SecondaryGrid.Children.Clear();
             SecondaryGrid.RowDefinitions.Clear();
             SecondaryGrid.ColumnDefinitions.Clear();
-            SecondaryGrid.Margin = new Thickness(-4, 0, -4, 0);
+            SecondaryGrid.Margin = new Thickness(-5, 0, -5, 0);
 
             if (cards.Count == 0) return;
             SecondaryGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -510,21 +771,15 @@ namespace CorePulse.Views
 
             int rows = (cards.Count + 1) / 2;
             for (int r = 0; r < rows; r++)
-            {
                 SecondaryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
 
             for (int i = 0; i < cards.Count; i++)
             {
                 Border c = cards[i];
-                int row = i / 2;
-                int col = i % 2;
-                Grid.SetRow(c, row);
-                Grid.SetColumn(c, col);
+                Grid.SetRow(c, i / 2);
+                Grid.SetColumn(c, i % 2);
                 if (i == cards.Count - 1 && cards.Count % 2 == 1)
-                {
                     Grid.SetColumnSpan(c, 2);
-                }
                 SecondaryGrid.Children.Add(c);
             }
         }
@@ -572,28 +827,18 @@ namespace CorePulse.Views
             }
 
             if (_settings.OverlayShowRam && snap.MemoryLoadPct.HasValue)
-            {
                 items.Add(Tuple.Create("RAM", $"{snap.MemoryLoadPct.Value:0}%", Brushes.White));
-            }
             if (_settings.OverlayShowBattery && snap.Battery != null && snap.Battery.IsPresent)
-            {
-                items.Add(Tuple.Create("BAT", $"{snap.Battery.Percent}%",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
-            }
+                items.Add(Tuple.Create("BAT", $"{snap.Battery.Percent}%", new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
             if (_settings.ShowFpsInOverlay && snap.Fps.HasValue)
-            {
-                items.Add(Tuple.Create("FPS", $"{snap.Fps.Value}",
-                    new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
-            }
+                items.Add(Tuple.Create("FPS", $"{snap.Fps.Value}", new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"))));
 
             if (items.Count == 0)
             {
                 PreviewOverlayStack.Children.Add(new TextBlock
                 {
-                    Text = "Enable items below to preview",
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 11.5,
-                    Foreground = Brushes.SlateGray
+                    Text = "Enable items below to preview", FontFamily = new FontFamily("Consolas"),
+                    FontSize = 11.5, Foreground = Brushes.SlateGray
                 });
                 return;
             }
@@ -604,9 +849,7 @@ namespace CorePulse.Views
                 {
                     PreviewOverlayStack.Children.Add(new TextBlock
                     {
-                        Text = "|",
-                        FontFamily = new FontFamily("Consolas"),
-                        FontSize = 12,
+                        Text = "|", FontFamily = new FontFamily("Consolas"), FontSize = 12,
                         Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569")),
                         Margin = new Thickness(10, 0, 10, 0)
                     });
@@ -619,24 +862,23 @@ namespace CorePulse.Views
                 };
                 row.Children.Add(new TextBlock
                 {
-                    Text = items[i].Item1,
-                    Width = isBar ? double.NaN : 42,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
+                    Text = items[i].Item1, Width = isBar ? double.NaN : 42,
+                    FontFamily = new FontFamily("Consolas"), FontSize = 12, FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
                     Margin = new Thickness(0, 0, isBar ? 6 : 12, 0)
                 });
                 row.Children.Add(new TextBlock
                 {
-                    Text = items[i].Item2,
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 12,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = items[i].Item3
+                    Text = items[i].Item2, FontFamily = new FontFamily("Consolas"), FontSize = 12,
+                    FontWeight = FontWeights.Bold, Foreground = items[i].Item3
                 });
                 PreviewOverlayStack.Children.Add(row);
             }
+        }
+
+        private double ToDisplayTemp(double tempC)
+        {
+            return _settings.Unit == TemperatureUnit.Fahrenheit ? (tempC * 9.0 / 5.0) + 32.0 : tempC;
         }
 
         private List<GpuMetric> FilterVisibleGpus(List<GpuMetric> all)
@@ -653,24 +895,28 @@ namespace CorePulse.Views
 
         private static string GetThermalStatus(double tempC)
         {
-            if (tempC >= 85) return "Hot";
+            if (tempC >= 85) return "Critical";
             if (tempC >= 70) return "Warm";
             if (tempC >= 50) return "Moderate";
             return "Cool";
         }
 
-        private void SwitchTab(string tab)
+        private void SwitchTab(string tab, string title)
         {
             MonitorPanel.Visibility = tab == "monitor" ? Visibility.Visible : Visibility.Collapsed;
+            SensorsPanel.Visibility = tab == "sensors" ? Visibility.Visible : Visibility.Collapsed;
             OverlayPanel.Visibility = tab == "overlay" ? Visibility.Visible : Visibility.Collapsed;
             SysInfoPanel.Visibility = tab == "sysinfo" ? Visibility.Visible : Visibility.Collapsed;
             SettingsPanel.Visibility = tab == "settings" ? Visibility.Visible : Visibility.Collapsed;
+            HeaderTitleText.Text = title;
 
-            Brush activeBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2C3E52"));
-            Brush mutedFg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8FA0B5"));
+            Brush activeBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1D3554"));
+            Brush mutedFg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9FB2C8"));
 
             NavMonitorBtn.Background = tab == "monitor" ? activeBg : Brushes.Transparent;
             NavMonitorBtn.Foreground = tab == "monitor" ? Brushes.White : mutedFg;
+            NavSensorsBtn.Background = tab == "sensors" ? activeBg : Brushes.Transparent;
+            NavSensorsBtn.Foreground = tab == "sensors" ? Brushes.White : mutedFg;
             NavOverlayBtn.Background = tab == "overlay" ? activeBg : Brushes.Transparent;
             NavOverlayBtn.Foreground = tab == "overlay" ? Brushes.White : mutedFg;
             NavSysInfoBtn.Background = tab == "sysinfo" ? activeBg : Brushes.Transparent;
@@ -738,12 +984,32 @@ namespace CorePulse.Views
             }
         }
 
+        private void ExportCsv_Click(object sender, RoutedEventArgs e)
+        {
+            if (_history.Count == 0) return;
+            SaveFileDialog dlg = new SaveFileDialog
+            {
+                Title = "Export CorePulse Telemetry Log",
+                Filter = "CSV files (*.csv)|*.csv",
+                FileName = $"corepulse-telemetry-{DateTime.Now:yyyyMMdd-HHmm}.csv"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("Timestamp,CPU Temp (C),CPU Load (%),CPU Power (W),GPU Temp (C)");
+                foreach (HistoryPoint p in _history)
+                {
+                    sb.AppendLine($"{p.Timestamp:O},{p.CpuTempC:0.0},{p.CpuLoadPct:0.0},{p.CpuPowerW:0.0},{(p.GpuTempC.HasValue ? p.GpuTempC.Value.ToString("0.0") : "")}");
+                }
+                File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
+            }
+        }
+
         private void Swatch_Click(object sender, RoutedEventArgs e)
         {
             Button btn = sender as Button;
-            string hex = btn != null ? Convert.ToString(btn.Tag) : "#E2E8F0";
             _settings.OverlayAutoColor = false;
-            _settings.OverlayTextColorHex = hex;
+            _settings.OverlayTextColorHex = btn != null ? Convert.ToString(btn.Tag) : "#E2E8F0";
             CommitSettings();
         }
 
@@ -805,6 +1071,12 @@ namespace CorePulse.Views
             CommitSettings();
         }
 
+        private void TelemetryCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderHistoryChart();
+        private void ChartCpuTemp_Click(object sender, RoutedEventArgs e) { _chartMetric = "cpuTemp"; RenderHistoryChart(); }
+        private void ChartCpuLoad_Click(object sender, RoutedEventArgs e) { _chartMetric = "cpuLoad"; RenderHistoryChart(); }
+        private void ChartPower_Click(object sender, RoutedEventArgs e) { _chartMetric = "cpuPower"; RenderHistoryChart(); }
+        private void ChartGpuTemp_Click(object sender, RoutedEventArgs e) { _chartMetric = "gpuTemp"; RenderHistoryChart(); }
+
         private void SetStackedLayout_Click(object sender, RoutedEventArgs e) { _settings.OverlayLayout = OverlayLayoutMode.Stacked; CommitSettings(); }
         private void SetBarLayout_Click(object sender, RoutedEventArgs e) { _settings.OverlayLayout = OverlayLayoutMode.SingleLineBar; CommitSettings(); }
         private void SetCelsius_Click(object sender, RoutedEventArgs e) { _settings.Unit = TemperatureUnit.Celsius; CommitSettings(); }
@@ -826,64 +1098,41 @@ namespace CorePulse.Views
         }
 
         private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-        private void ToggleOverlay_Click(object sender, RoutedEventArgs e)
-        {
-            _settings.OverlayVisible = !_settings.OverlayVisible;
-            CommitSettings();
-        }
-
-        private void Close_Click(object sender, RoutedEventArgs e)
-        {
-            if (_settings.MinimizeToTray) Hide();
-            else _onExitRequested();
-        }
-
-        private void CopyDebug_Click(object sender, RoutedEventArgs e)
-        {
-            if (_lastSnapshot != null && !string.IsNullOrEmpty(_lastSnapshot.SensorDebugReport))
-            {
-                Clipboard.SetText(_lastSnapshot.SensorDebugReport);
-            }
-        }
+        private void ToggleOverlay_Click(object sender, RoutedEventArgs e) { _settings.OverlayVisible = !_settings.OverlayVisible; CommitSettings(); }
+        private void Close_Click(object sender, RoutedEventArgs e) { if (_settings.MinimizeToTray) Hide(); else _onExitRequested(); }
+        private void CopyDebug_Click(object sender, RoutedEventArgs e) { if (_lastSnapshot != null && !string.IsNullOrEmpty(_lastSnapshot.SensorDebugReport)) Clipboard.SetText(_lastSnapshot.SensorDebugReport); }
 
         private void CopySpecs_Click(object sender, RoutedEventArgs e)
         {
             if (_sysInfoMap.Count == 0) return;
             StringBuilder sb = new StringBuilder();
             foreach (var kv in _sysInfoMap)
-            {
                 sb.AppendLine($"{kv.Key,-22}: {kv.Value}");
-            }
             Clipboard.SetText(sb.ToString());
         }
 
-        private void ResetStats_Click(object sender, RoutedEventArgs e) => _monitor.ResetStatistics();
+        private void ResetStats_Click(object sender, RoutedEventArgs e)
+        {
+            _history.Clear();
+            _monitor.ResetStatistics();
+        }
+
         private void Elevate_Click(object sender, RoutedEventArgs e) => App.RestartAsAdministrator();
 
         private void InstallPawnIo_Click(object sender, RoutedEventArgs e)
         {
             const string releasesUrl = "https://github.com/namazso/PawnIO.Setup/releases";
-            string localSetup = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PawnIO_setup.exe");
+            string localSetup = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PawnIO_setup.exe");
 
             try
             {
                 if (File.Exists(localSetup))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = localSetup,
-                        UseShellExecute = true,
-                        Verb = "runas"
-                    });
+                    Process.Start(new ProcessStartInfo { FileName = localSetup, UseShellExecute = true, Verb = "runas" });
                 }
                 else
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = releasesUrl,
-                        UseShellExecute = true
-                    });
+                    Process.Start(new ProcessStartInfo { FileName = releasesUrl, UseShellExecute = true });
                 }
             }
             catch (Exception ex)
@@ -896,9 +1145,10 @@ namespace CorePulse.Views
             }
         }
 
-        private void ShowMonitorTab_Click(object sender, RoutedEventArgs e) => SwitchTab("monitor");
-        private void ShowOverlayTab_Click(object sender, RoutedEventArgs e) => SwitchTab("overlay");
-        private void ShowSysInfoTab_Click(object sender, RoutedEventArgs e) => SwitchTab("sysinfo");
-        private void ShowSettingsTab_Click(object sender, RoutedEventArgs e) => SwitchTab("settings");
+        private void ShowMonitorTab_Click(object sender, RoutedEventArgs e) => SwitchTab("monitor", "Monitor");
+        private void ShowSensorsTab_Click(object sender, RoutedEventArgs e) => SwitchTab("sensors", "Sensors & Log");
+        private void ShowOverlayTab_Click(object sender, RoutedEventArgs e) => SwitchTab("overlay", "Overlay");
+        private void ShowSysInfoTab_Click(object sender, RoutedEventArgs e) => SwitchTab("sysinfo", "System Info");
+        private void ShowSettingsTab_Click(object sender, RoutedEventArgs e) => SwitchTab("settings", "Settings");
     }
 }
