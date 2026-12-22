@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CorePulse Skins — Overlay Builder &amp; Community Gallery</title>
+    <meta
+      name="description"
+      content="Design, preview, download, and submit custom MSI Afterburner-style .cpskin.json overlay skins for CorePulse v0.3 on Windows, macOS, and Linux."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="#gallery" class="brand">CorePulse Skins</a>
+      <nav class="nav" aria-label="Primary">
+        <button type="button" data-view="gallery" class="active">Gallery</button>
+        <button type="button" data-view="templates">Templates</button>
+        <button type="button" data-view="builder">Skin Builder</button>
+        <button type="button" data-view="submit">Submit Skin</button>
+      </nav>
+      <a id="mainRepoLink" class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
+        Get CorePulse
+      </a>
+    </header>
+
+    <main class="container">
+      <!-- GALLERY VIEW -->
+      <section id="view-gallery">
+        <div class="hero">
+          <div>
+            <h1>Custom Overlay Skins for CorePulse</h1>
+            <p>
+              Pure declarative <code>.cpskin.json</code> skins — zero scripts, zero ads, 100% free &amp; safe.
+              Download any skin immediately or customize your own and submit it for owner approval.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn primary" id="heroOpenBuilder">Open Skin Builder</button>
+            <button type="button" class="btn" id="heroOpenTemplates">Browse Templates</button>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>Approved Community Skins</h2>
+            <p id="galleryCount">Ready-made skins compatible with CorePulse v0.3 on Windows, macOS &amp; Linux.</p>
+          </div>
+          <div class="tabs" id="galleryFilters">
+            <button type="button" data-cat="All" class="active">All</button>
+            <button type="button" data-cat="Gaming">Gaming</button>
+            <button type="button" data-cat="Overclock">Overclock</button>
+            <button type="button" data-cat="Minimal">Minimal</button>
+            <button type="button" data-cat="Creator">Creator</button>
+            <button type="button" data-cat="Retro">Retro</button>
+          </div>
+        </div>
+
+        <div class="card-grid" id="galleryGrid"></div>
+      </section>
+
+      <!-- TEMPLATES VIEW -->
+      <section id="view-templates" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Starter Layout Templates</h2>
+            <p>Pick a layout blueprint to jumpstart your own custom skin, then tweak every color, border, font, and sensor.</p>
+          </div>
+        </div>
+        <div class="card-grid" id="templatesGrid"></div>
+      </section>
+
+      <!-- BUILDER VIEW -->
+      <section id="view-builder" class="hidden">
+        <div class="section-head">
+          <div>
+            <h2>Ultra-Customizable Skin Builder</h2>
+            <p>Design live, download <code>.cpskin.json</code> immediately for your own CorePulse app, or submit to the public gallery.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="file" id="importInput" accept=".json,.cpskin.json" class="hidden" />
+            <button type="button" class="btn" id="btnImportSkin">Import .cpskin.json</button>
+            <button type="button" class="btn" id="btnCopyJson">Copy JSON</button>
+            <button type="button" class="btn primary" id="btnDownloadSkin">Download .cpskin.json</button>
+          </div>
+        </div>
+
+        <div class="builder-grid">
+          <!-- Left: Live Interactive Stage + Sensors -->
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <div class="tabs" id="loadModeTabs">
+                  <button type="button" data-load="idle">Idle</button>
+                  <button type="button" data-load="gaming" class="active">Gaming</button>
+                  <button type="button" data-load="stress">Stress</button>
+                </div>
+                <button type="button" class="btn sm" id="btnToggleBackdrop">Switch Light / Dark Game</button>
+              </div>
+
+              <div class="stage" id="previewStage">
+                <div class="stage-hud" id="stageHud"></div>
+                <div class="stage-foot">
+                  <span id="stagePos">POS (24, 24) · Drag HUD to move</span>
+                  <span id="stageCount">0 / 36 Sensors</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:13.5px">Sensors Shown (All 36 CorePulse Metrics)</strong>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn sm" data-preset="minimal">Minimal</button>
+                  <button type="button" class="btn sm" data-preset="esports">Esports</button>
+                  <button type="button" class="btn sm" data-preset="reviewer">Reviewer</button>
+                  <button type="button" class="btn sm" data-preset="ultra">All 36</button>
+                </div>
+              </div>
+              <div id="sensorEditor" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+          </div>
+
+          <!-- Right: All Customization Controls -->
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="card" style="gap:10px">
+              <strong style="font-size:13.5px">Identity &amp; Layout</strong>
+              <div class="field-grid">
+                <label class="field">Skin Name <input type="text" id="f-name" maxlength="40" /></label>
+                <label class="field">Author <input type="text" id="f-author" maxlength="40" /></label>
+                <label class="field">HUD Header Title <input type="text" id="f-headerTitle" maxlength="22" /></label>
+                <label class="field">Version <input type="text" id="f-version" maxlength="16" /></label>
+                <label class="field">Category
+                  <select id="f-category">
+                    <option>Gaming</option>
+                    <option>Overclock</option>
+                    <option>Minimal</option>
+                    <option>Creator</option>
+                    <option>Retro</option>
+                  </select>
+                </label>
+                <label class="field">Layout
+                  <select id="f-layout">
+                    <option value="grid">Pro Grid Deck</option>
+                    <option value="stacked">Stacked Rows</option>
+                    <option value="bar">Top Bar</option>
+                    <option value="ticker">Esports Ticker</option>
+                    <option value="compact">Corner Mini</option>
+                    <option value="graph">Graph + Stats</option>
+                    <option value="pill">Compact Pill</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">Description <textarea id="f-description" maxlength="160"></textarea></label>
+            </div>
+
+            <div class="card" style="gap:10px">
+              <strong style="font-size:13.5px">Colors</strong>
+              <div class="color-grid">
+                <label class="color-box"><span>BG</span><input type="color" id="f-bgColor" /></label>
+                <label class="color-box"><span>Border</span><input type="color" id="f-borderColor" /></label>
+                <label class="color-box"><span>Accent</span><input type="color" id="f-accentColor" /></label>
+                <label class="color-box"><span>Label</span><input type="color" id="f-labelColor" /></label>
+                <label class="color-box"><span>Value</span><input type="color" id="f-valueColor" /></label>
+              </div>
+
+              <div class="field-grid cols-3">
+                <label class="field">Font Family
+                  <select id="f-fontFamily">
+                    <option value="mono">JetBrains Mono</option>
+                    <option value="system-mono">System Mono</option>
+                    <option value="sans">Clean Sans</option>
+                  </select>
+                </label>
+                <label class="field">Font Scale
+                  <select id="f-fontScale">
+                    <option value="compact">Compact</option>
+                    <option value="standard">Standard</option>
+                    <option value="large">Large</option>
+                  </select>
+                </label>
+                <label class="field">Padding
+                  <select id="f-paddingScale">
+                    <option value="tight">Tight</option>
+                    <option value="normal">Normal</option>
+                    <option value="comfortable">Comfortable</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-grid cols-3">
+                <label class="field"><span>Opacity (<span id="lbl-opacity">88</span>%)</span>
+                  <input type="range" id="f-opacityPct" min="20" max="100" />
+                </label>
+                <label class="field"><span>Corners (<span id="lbl-radius">10</span>px)</span>
+                  <input type="range" id="f-borderRadius" min="0" max="24" />
+                </label>
+                <label class="field"><span>Glow (<span id="lbl-glow">0</span>px)</span>
+                  <input type="range" id="f-glowStrength" min="0" max="20" />
+                </label>
+              </div>
+
+              <div class="field-grid cols-3">
+                <label class="field">Border Width
+                  <select id="f-borderWidth">
+                    <option value="0">0 px</option>
+                    <option value="1">1 px</option>
+                    <option value="2">2 px</option>
+                    <option value="3">3 px</option>
+                  </select>
+                </label>
+                <label class="field">Border Style
+                  <select id="f-borderStyle">
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="none">None</option>
+                  </select>
+                </label>
+                <label class="field" style="justify-content:center">
+                  <span style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                    <input type="checkbox" id="f-backdropBlur" /> Frosted Blur
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card" style="gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong style="font-size:13.5px">Live .cpskin.json Output</strong>
+                <button type="button" class="btn primary sm" id="btnSubmitFromBuilder">Submit for Approval →</button>
+              </div>
+              <pre class="json-box" id="jsonPreview"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUBMIT VIEW -->
+      <section id="view-submit" class="hidden">
+        <div class="card" style="max-width:820px;margin:0 auto;gap:14px">
+          <div>
+            <h2 style="margin:0;font-size:20px">Submit Your Skin via GitHub Issue</h2>
+            <p class="meta-line" style="margin:4px 0 0">
+              No passwords needed — submissions go directly to <strong>GitHub Issues</strong> where only the owner can label them
+              <strong>approved</strong>, <strong>on-hold</strong>, or <strong>rejected</strong>.
+              Want to use your skin right now? Download <code>.cpskin.json</code> directly — zero approval needed for personal use!
+            </p>
+          </div>
+
+          <div style="border:1px solid var(--border);background:var(--surface-alt);border-radius:10px;padding:14px 16px;font-size:12.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <strong style="color:var(--text)">Community Submission Rules</strong>
+              <a href="./RULES.md" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none">Read full RULES.md</a>
+            </div>
+            <ul style="margin:0;padding-left:18px;color:#475569;display:flex;flex-direction:column;gap:4px">
+              <li><strong>No NSFW or explicit content</strong> — keep everything clean and family-friendly for all ages.</li>
+              <li><strong>No weird, suggestive, or inappropriate anime/fetish themes</strong> in names, headers, or descriptions.</li>
+              <li><strong>No racism, hate speech, slurs, harassment, or extremist content</strong> — instant rejection.</li>
+              <li><strong>No spam, ads, scam links, or impersonation</strong> of CorePulse or other creators.</li>
+              <li><strong>Pure <code>.cpskin.json</code> data only</strong> — zero JavaScript, HTML, or external image URLs.</li>
+            </ul>
+            <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-weight:600;color:var(--text);cursor:pointer">
+              <input type="checkbox" id="rulesAgree" style="margin-top:2px" />
+              <span>I confirm my skin follows all Community Submission Rules above and can be shared under the MIT License if approved.</span>
+            </label>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a id="btnSubGithub" class="btn primary" href="#" target="_blank" rel="noopener noreferrer">Submit via GitHub Issue (Moderated)</a>
+            <button type="button" class="btn" id="btnSubDownload">Download .cpskin.json for Myself</button>
+            <button type="button" class="btn" id="btnSubQueue">Save to Local Draft Queue</button>
+          </div>
+          <pre class="json-box" id="submitJsonPreview"></pre>
+          <div id="submitStatus" class="meta-line"></div>
+        </div>
+      </section>
+
+      <!-- HIDDEN OWNER MODERATION GATE (NOT linked in public nav!) -->
+      <section id="view-admin" class="hidden">
+        <div class="card" style="max-width:960px;margin:0 auto" id="adminLockBox">
+          <h2 style="margin:0">Owner Moderation Gate</h2>
+          <p class="meta-line" style="margin:0">
+            Protected review queue. When using <code>worker.js</code>, password checks run strictly on the server.
+            In local/static demo mode, set <code>adminPasswordSha256</code> in <code>config.js</code>.
+          </p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <input type="password" id="adminPasswordInput" placeholder="Enter owner password" style="min-width:240px" />
+            <button type="button" class="btn primary" id="btnAdminUnlock">Unlock Review Queue</button>
+          </div>
+          <div id="adminLockMsg" class="meta-line"></div>
+        </div>
+
+        <div class="hidden" id="adminPanel" style="display:flex;flex-direction:column;gap:16px">
+          <div class="section-head">
+            <div>
+              <h2>Pending Skin Submissions</h2>
+              <p>Review each submission safely before approving it for the public gallery.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn" id="btnExportApproved">Export Approved JSON</button>
+              <button type="button" class="btn danger" id="btnAdminLock">Lock</button>
+            </div>
+          </div>
+          <div class="card-grid" id="pendingGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <div style="max-width:1260px;margin:28px auto 0;padding:0 24px">
+      <div class="card" style="background:#f0f6fe;border-color:#c9ddf8;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
+        <div style="max-width:780px">
+          <strong style="font-size:13.5px;color:#0e1d30">Zero Data Collection · Built by a Tech Lover</strong>
+          <p class="meta-line" style="margin:3px 0 0;color:#475569">
+            I do not collect any data — no ads, no analytics, no accounts, and no tracking. I am just a tech lover building free open-source software to make people&apos;s lives easier. If you like CorePulse, please share it and give it a star on GitHub to help get it code-signed via SignPath and keep improving it!
+          </p>
+        </div>
+        <a class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
+          Star on GitHub
+        </a>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>CorePulse Skins · Free &amp; Open Source (MIT License, Copyright © 2026 Kartiik) · Zero Data Collected</span>
+      <span>
+        <a href="https://kartiik-star.github.io/CorePulse-Demo/" target="_blank" rel="noopener noreferrer">Web Demo</a> ·
+        <a href="./RULES.md">Rules</a> ·
+        <a href="./PRIVACY.md">Privacy</a> ·
+        <a href="./LICENSE">MIT License</a> ·
+        <a href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">Star CorePulse</a>
+      </span>
+    </footer>
+
+    <div class="notice hidden" id="toast"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

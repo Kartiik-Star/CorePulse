@@ -1,0 +1,249 @@
+import { Cpu, Download, ExternalLink, Laptop, Monitor, ShieldCheck, Terminal } from 'lucide-react';
+import type { HardwarePresetId } from '../types';
+
+interface DownloadsViewProps {
+  onSelectPreset: (presetId: HardwarePresetId) => void;
+}
+
+const RELEASES_URL = 'https://github.com/Kartiik-Star/CorePulse/releases/latest';
+
+interface PlatformCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  packageFormat: string;
+  backendApi: string;
+  status: string;
+  presetId: HardwarePresetId;
+  icon: typeof Monitor;
+}
+
+const PLATFORMS: PlatformCard[] = [
+  {
+    id: 'windows',
+    title: 'Windows 10 / 11',
+    subtitle: 'x64 & ARM64 · Desktop & Laptop',
+    packageFormat: '.exe / .msi (v0.2 live now · v0.3 target)',
+    backendApi: 'NVML · ADL/ADLX · IGCL · PDH · WMI',
+    status: 'Current v0.2 on GitHub Releases',
+    presetId: 'i7-13700k',
+    icon: Monitor,
+  },
+  {
+    id: 'macos-arm',
+    title: 'macOS Apple Silicon',
+    subtitle: 'M1 / M2 / M3 / M4 · macOS 13+',
+    packageFormat: 'Universal / arm64 .dmg (v0.3 target)',
+    backendApi: 'IOKit · IOReport · SMC (read-only)',
+    status: 'Preview in studio · Tauri build target',
+    presetId: 'apple-m4-pro',
+    icon: Laptop,
+  },
+  {
+    id: 'macos-intel',
+    title: 'macOS Intel',
+    subtitle: 'x86_64 MacBook & iMac · macOS 12+',
+    packageFormat: 'x64 .dmg (v0.3 target)',
+    backendApi: 'AppleSMC · IOKit · PECI read-only',
+    status: 'Preview in studio · Tauri build target',
+    presetId: 'mac-intel-i9',
+    icon: Cpu,
+  },
+  {
+    id: 'linux',
+    title: 'Linux (All Distros)',
+    subtitle: 'Ubuntu · Fedora · Arch · SteamOS',
+    packageFormat: '.AppImage / .deb / .rpm (v0.3 target)',
+    backendApi: 'sysfs hwmon · NVML · amdgpu · smartctl',
+    status: 'Preview in studio · Tauri build target',
+    presetId: 'linux-7950x',
+    icon: Terminal,
+  },
+];
+
+export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[18px] font-bold text-[#0E1D30]">Cross-Platform v0.3 Release Hub</h2>
+          <p className="text-[12px] text-[#64748B] mt-0.5">
+            One unified app built for Windows 10/11, macOS (Apple Silicon &amp; Intel), and Linux with read-only anti-cheat safety by default.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href="https://kartiik-star.github.io/CorePulse-Skins/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D4DCE6] bg-white text-[#0E1D30] text-[12px] font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap"
+          >
+            Skins Gallery
+            <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />
+          </a>
+          <a
+            href="https://github.com/Kartiik-Star/CorePulse"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D4DCE6] bg-white text-[#0E1D30] text-[12px] font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap"
+          >
+            GitHub Repo
+            <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />
+          </a>
+          <a
+            href={RELEASES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ backgroundColor: 'var(--cp-accent, #1652A8)' }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-white text-[12px] font-semibold hover:opacity-95 transition-opacity whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            GitHub Releases
+            <ExternalLink className="w-3 h-3 opacity-80" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {/* Anti-Cheat & FH6 Safety Architecture */}
+      <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-3">
+        <div className="flex items-center gap-2 text-[#1F7A4C] font-bold text-[14px]">
+          <ShieldCheck className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
+          <span>Built to Stay Safe Around Anti-Cheat Games (Including Forza Horizon 6)</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[12px] text-[#334155]">
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1">
+            <div className="font-bold text-[#0E1D30]">Zero Injection or Hooks</div>
+            <p className="text-[#5B6B7F] leading-relaxed">
+              No DLL injection into game processes, no DirectX/Vulkan Present hooks, and no game memory reading.
+            </p>
+          </div>
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1">
+            <div className="font-bold text-[#0E1D30]">External or Phone HUD</div>
+            <p className="text-[#5B6B7F] leading-relaxed">
+              Use a borderless always-on-top desktop bar for windowed games, or open the LAN companion HUD on a second monitor or phone.
+            </p>
+          </div>
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1">
+            <div className="font-bold text-[#0E1D30]">Hardware Writes Locked</div>
+            <p className="text-[#5B6B7F] leading-relaxed">
+              In Safe Mode, fan and overclock controls stay locked. No third-party app can guarantee publisher policy, so read-only is the default.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Platform Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {PLATFORMS.map((p) => {
+          const Icon = p.icon;
+          return (
+            <div key={p.id} className="bg-white rounded-xl border border-[#DCE3EC] p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      style={{ backgroundColor: 'var(--cp-accent-soft, #E9F1FC)', color: 'var(--cp-accent, #1652A8)' }}
+                      className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                    >
+                      <Icon className="w-4.5 h-4.5" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h3 className="text-[14.5px] font-bold text-[#0E1D30]">{p.title}</h3>
+                      <p className="text-[11.5px] text-[#64748B]">{p.subtitle}</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1 text-[12px] pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#64748B]">Package</span>
+                    <span className="font-mono text-[11px] text-[#0E1D30] text-right">{p.packageFormat}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#64748B]">Sensor API</span>
+                    <span className="font-mono text-[11px] text-[#0B3F7A] text-right">{p.backendApi}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EEF2F6]">
+                <span className="text-[11px] text-[#64748B]">{p.status}</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectPreset(p.presetId)}
+                  className="px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] text-[11.5px] font-semibold text-[#0E1D30] hover:bg-[#E9EEF5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Preview in Studio
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Built-in Safe Overlay vs External RTSS */}
+      <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-3">
+        <h3 className="text-[14px] font-bold text-[#0E1D30]">Built-In Safe Overlay vs External RTSS — What You Need</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-[12px]">
+          <div className="rounded-lg bg-emerald-50/60 border border-emerald-200 p-4 space-y-1.5">
+            <div className="font-bold text-[#0E1D30]">Built-In Safe Desktop Overlay (Included · Recommended)</div>
+            <p className="text-[#475569] leading-relaxed">
+              No external download needed. Displays FPS, 1% / 0.1% lows, hotspot, voltage, power, and bottleneck as a borderless desktop bar or second-screen / phone LAN HUD — with zero DLL injection and zero game hooks.
+            </p>
+          </div>
+          <div className="rounded-lg bg-amber-50/60 border border-amber-200 p-4 space-y-1.5">
+            <div className="font-bold text-[#0E1D30]">External RTSS Hook (Optional Separate Download)</div>
+            <p className="text-[#475569] leading-relaxed">
+              RivaTuner Statistics Server (RTSS) cannot be legally bundled inside CorePulse. Download it separately from Guru3D only if you want exclusive-fullscreen DirectX/Vulkan hooks. Note: hooked overlays carry higher risk in strict anti-cheat games.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Honest Architecture Note */}
+      <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-2 text-[12px] text-[#475569]">
+        <h3 className="text-[13.5px] font-bold text-[#0E1D30]">Recommended v0.3 Native Stack (Tauri 2 + Rust)</h3>
+        <p className="leading-relaxed">
+          Your previous <strong>v0.2</strong> app is Windows-only (.NET Framework 4.7.2 WPF). To ship real native builds for{' '}
+          <strong>Windows 10/11, macOS Apple Silicon, macOS Intel, and Linux</strong> from one repo, v0.3 uses{' '}
+          <strong>Tauri 2 + Rust</strong> for native sensor reading, full benchmarking, and system tray support while reusing this exact React UI — built automatically via a 4-OS GitHub Actions matrix.
+        </p>
+      </section>
+
+      {/* Code Signing / SignPath Status & Privacy Guarantee */}
+      <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-[12px] text-[#475569]">
+        <div className="space-y-1.5">
+          <h3 className="text-[13.5px] font-bold text-[#0E1D30]">Code Signing Status (SignPath Foundation)</h3>
+          <p className="leading-relaxed">
+            CorePulse applied to <strong>SignPath Foundation</strong> for free open-source code signing, but the first application was declined because the project is brand-new and does not yet have enough active users. Once the community grows, the project will <strong>re-apply</strong>. In the meantime, always verify the published SHA-256 checksum on GitHub Releases before running unsigned builds.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <h3 className="text-[13.5px] font-bold text-[#0E1D30]">Zero Data Collection · Built by a Tech Lover</h3>
+          <p className="leading-relaxed">
+            <strong>I do not collect any data</strong> — no telemetry, no analytics, no ads, and no accounts. Everything stays strictly on your own device. This browser site is strictly for demo &amp; preview purposes, and I am just a tech lover building free, open-source software (MIT) to make people&apos;s lives easier.
+          </p>
+        </div>
+      </section>
+
+      {/* Community Support & GitHub Star Banner */}
+      <section className="rounded-xl border border-[#C9DDF8] bg-[#F0F6FE] p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 max-w-2xl">
+          <h3 className="text-[14px] font-bold text-[#0E1D30]">Enjoying CorePulse? Share It &amp; Give It a Star!</h3>
+          <p className="text-[12px] text-[#475569] leading-relaxed">
+            Sharing this project and starring it on GitHub helps real people discover it, helps CorePulse qualify for free <strong>SignPath code signing</strong>, and supports ongoing improvements across Windows, macOS, and Linux.
+          </p>
+        </div>
+        <a
+          href="https://github.com/Kartiik-Star/CorePulse"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0E1D30] text-white text-[12px] font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+        >
+          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          Star on GitHub
+        </a>
+      </section>
+    </div>
+  );
+}

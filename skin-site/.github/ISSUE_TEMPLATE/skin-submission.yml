@@ -1,0 +1,71 @@
+name: Skin Submission
+description: Submit a custom .cpskin.json overlay skin for the public CorePulse Skins gallery.
+title: "[Skin Submission] "
+labels: ["skin-submission", "pending-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your overlay skin!
+        The repository owner reviews every submission before it appears in the public gallery using labels: **`pending-review`**, **`on-hold`**, **`approved`**, or **`rejected`**.
+        Please read [`RULES.md`](../../RULES.md) before submitting.
+
+  - type: input
+    id: skin_name
+    attributes:
+      label: Skin Name
+      placeholder: e.g. Midnight Slate Pro
+    validations:
+      required: true
+
+  - type: input
+    id: author
+    attributes:
+      label: Creator / Author Name
+      placeholder: Name to credit in the gallery
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Gaming
+        - Overclock
+        - Minimal
+        - Creator
+        - Retro
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Short Description
+      placeholder: Clean, respectful description of your skin (no links or ads).
+    validations:
+      required: true
+
+  - type: textarea
+    id: skin_json
+    attributes:
+      label: Validated .cpskin.json Contents
+      description: Paste the full JSON exported from the CorePulse Skin Builder.
+      render: json
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Community Rules Confirmation
+      options:
+        - label: No NSFW, explicit, suggestive, or inappropriate/weird anime themes.
+          required: true
+        - label: No racism, hate speech, slurs, harassment, or offensive names/titles.
+          required: true
+        - label: No spam, ads, promo links, scams, or impersonation.
+          required: true
+        - label: This is pure .cpskin.json styling data (zero scripts/HTML) and I agree it can be published under the MIT License if approved.
+          required: true

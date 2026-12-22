@@ -1,0 +1,6 @@
+{
+  "name": "CorePulse Hardware Monitor",
+  "description": "Core Temp-inspired hardware telemetry dashboard, transparent desktop overlay designer, and complete .NET Framework 4.7.2 C# WPF source studio powered by LibreHardwareMonitorLib 0.9.6.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
