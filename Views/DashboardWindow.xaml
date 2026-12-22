@@ -1,7 +1,7 @@
 <Window x:Class="CorePulse.Views.DashboardWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="CorePulse v0.1"
+        Title="CorePulse v0.2"
         Icon="/CorePulse;component/Assets/CorePulse.ico"
         Width="1180"
         Height="800"
@@ -216,7 +216,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Image Source="/CorePulse;component/Assets/CorePulse.png" Width="32" Height="32"
                                    RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,11,0"/>
-                            <TextBlock Text="CorePulse v0.1" Foreground="White" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+                            <TextBlock Text="CorePulse v0.2" Foreground="White" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
