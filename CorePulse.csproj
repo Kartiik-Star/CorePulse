@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\CorePulse.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.0.0</Version>
+    <Version>0.1.0</Version>
     <Authors>CorePulse</Authors>
     <Description>Lightweight Core Temp-inspired hardware monitor for Windows 7 through Windows 11.</Description>
   </PropertyGroup>

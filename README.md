@@ -2,7 +2,7 @@
   <img src="Assets/CorePulse.png" width="96" alt="CorePulse Logo" />
 </p>
 
-# CorePulse — .NET Framework 4.7.2 Hardware Monitor
+# CorePulse v0.1 — .NET Framework 4.7.2 Hardware Monitor
 
 A modern, workstation-grade Windows hardware monitor built with **WPF** targeting **x64 .NET Framework 4.7.2** and **LibreHardwareMonitorLib 0.9.6** (PawnIO driver backend).
 
