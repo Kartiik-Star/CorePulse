@@ -19,9 +19,12 @@ interface CommandPaletteProps {
   onSelectWorkload: (wl: WorkloadMode) => void;
   onToggleSafeMode: () => void;
   onToggleUiMode: () => void;
+  onToggleChristmas?: () => void;
   onExportCsv: () => void;
   safeMode: boolean;
   uiMode: 'simple' | 'pro';
+  isNativeDesktop?: boolean;
+  snowEnabled?: boolean;
 }
 
 export function CommandPalette({
@@ -32,9 +35,12 @@ export function CommandPalette({
   onSelectWorkload,
   onToggleSafeMode,
   onToggleUiMode,
+  onToggleChristmas,
   onExportCsv,
   safeMode,
   uiMode,
+  isNativeDesktop = false,
+  snowEnabled = false,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
 
@@ -59,6 +65,17 @@ export function CommandPalette({
       label: uiMode === 'pro' ? 'Switch to Simple Gamer Mode' : 'Switch to Pro Mode',
       run: onToggleUiMode,
     },
+    ...(onToggleChristmas
+      ? [
+          {
+            id: 'act-xmas',
+            group: 'Quick Actions',
+            label: snowEnabled ? 'Turn Off Christmas Snow & Lights' : 'Turn On Christmas Snow & Lights',
+            hint: 'Holiday',
+            run: onToggleChristmas,
+          },
+        ]
+      : []),
     {
       id: 'act-safe',
       group: 'Quick Actions',
@@ -66,18 +83,22 @@ export function CommandPalette({
       run: onToggleSafeMode,
     },
     { id: 'act-csv', group: 'Quick Actions', label: 'Export Telemetry CSV', run: onExportCsv },
-    ...(Object.keys(HARDWARE_PRESETS) as HardwarePresetId[]).map((id) => ({
-      id: `preset-${id}`,
-      group: 'Switch Machine',
-      label: HARDWARE_PRESETS[id].label,
-      run: () => onSelectPreset(id),
-    })),
-    ...(['idle', 'productivity', 'gaming', 'stress'] as WorkloadMode[]).map((wl) => ({
-      id: `wl-${wl}`,
-      group: 'Workload',
-      label: `Set workload: ${wl === 'productivity' ? 'Normal' : wl.charAt(0).toUpperCase() + wl.slice(1)}`,
-      run: () => onSelectWorkload(wl),
-    })),
+    ...(isNativeDesktop
+      ? []
+      : [
+          ...(Object.keys(HARDWARE_PRESETS) as HardwarePresetId[]).map((id) => ({
+            id: `preset-${id}`,
+            group: 'Switch Machine',
+            label: HARDWARE_PRESETS[id].label,
+            run: () => onSelectPreset(id),
+          })),
+          ...(['idle', 'productivity', 'gaming', 'stress'] as WorkloadMode[]).map((wl) => ({
+            id: `wl-${wl}`,
+            group: 'Workload',
+            label: `Set workload: ${wl === 'productivity' ? 'Normal' : wl.charAt(0).toUpperCase() + wl.slice(1)}`,
+            run: () => onSelectWorkload(wl),
+          })),
+        ]),
   ];
 
   const q = query.trim().toLowerCase();
@@ -111,7 +132,11 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            placeholder="Jump to a screen, OS preset, stress test, or action…"
+            placeholder={
+              isNativeDesktop
+                ? 'Jump to a screen, holiday snow, or quick action…'
+                : 'Jump to a screen, OS preset, stress test, or action…'
+            }
             className="flex-1 text-[13.5px] text-[#0E1D30] placeholder:text-[#94A3B8] outline-none"
           />
           <button

@@ -629,8 +629,12 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnDownloadSkin').addEventListener('click', () => downloadSkin(currentSkin));
   document.getElementById('btnSubDownload').addEventListener('click', () => downloadSkin(currentSkin));
   document.getElementById('btnCopyJson').addEventListener('click', async () => {
-    await navigator.clipboard.writeText(JSON.stringify(sanitizeSkin(currentSkin), null, 2));
-    showToast('Copied .cpskin.json to clipboard');
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(sanitizeSkin(currentSkin), null, 2));
+      showToast('Copied .cpskin.json to clipboard');
+    } catch {
+      showToast('Clipboard blocked — use Download .cpskin.json instead.');
+    }
   });
   document.getElementById('btnImportSkin').addEventListener('click', () => document.getElementById('importInput').click());
   document.getElementById('importInput').addEventListener('change', async (e) => {
@@ -725,7 +729,326 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bindForm();
   setupDrag();
+  initHolidayEffects();
   renderGallery();
   window.addEventListener('hashchange', checkSecretRoute);
   checkSecretRoute();
 });
+
+/* Editable Christmas Snow & Twinkling String Lights (zero dependencies) */
+function initHolidayEffects() {
+  const HOLIDAY_KEY = 'corepulse.skins.holiday';
+  const isDec = new Date().getMonth() === 11;
+  const defaults = {
+    enabled: isDec,
+    snowEnabled: true,
+    snowIntensity: 48,
+    snowSpeed: 1.0,
+    snowDrift: 40,
+    snowStyle: 'mixed',
+    snowSize: 'medium',
+    lightsEnabled: true,
+    lightsStyle: 'classic',
+    greetingText: 'Merry Christmas!',
+  };
+
+  let cfg = { ...defaults };
+  try {
+    const raw = JSON.parse(localStorage.getItem(HOLIDAY_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      cfg = {
+        enabled: typeof raw.enabled === 'boolean' ? raw.enabled : defaults.enabled,
+        snowEnabled: typeof raw.snowEnabled === 'boolean' ? raw.snowEnabled : defaults.snowEnabled,
+        snowIntensity: Math.max(10, Math.min(120, Math.round(Number(raw.snowIntensity) || defaults.snowIntensity))),
+        snowSpeed: Math.max(0.3, Math.min(2.5, Number(raw.snowSpeed) || defaults.snowSpeed)),
+        snowDrift: Math.max(0, Math.min(100, Math.round(Number(raw.snowDrift ?? defaults.snowDrift)))),
+        snowStyle: ['mixed', 'flakes', 'dots'].includes(raw.snowStyle) ? raw.snowStyle : defaults.snowStyle,
+        snowSize: ['small', 'medium', 'large'].includes(raw.snowSize) ? raw.snowSize : defaults.snowSize,
+        lightsEnabled: typeof raw.lightsEnabled === 'boolean' ? raw.lightsEnabled : defaults.lightsEnabled,
+        lightsStyle: ['classic', 'warm', 'icy'].includes(raw.lightsStyle) ? raw.lightsStyle : defaults.lightsStyle,
+        greetingText: String(raw.greetingText ?? defaults.greetingText).replace(/[<>]/g, '').trim().slice(0, 48) || defaults.greetingText,
+      };
+    }
+  } catch {
+    // Ignore invalid stored config
+  }
+
+  const saveCfg = () => {
+    try { localStorage.setItem(HOLIDAY_KEY, JSON.stringify(cfg)); } catch {}
+  };
+
+  const canvas = document.getElementById('holidaySnowCanvas');
+  const ctx = canvas.getContext('2d');
+  const lightsBar = document.getElementById('holidayLightsBar');
+  const greetingEl = document.getElementById('holidayGreeting');
+  const popover = document.getElementById('holidayPopover');
+  const triggerBtn = document.getElementById('btnHolidayMenu');
+  const closeBtn = document.getElementById('btnHolidayClose');
+
+  const prefersReduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const motionScale = prefersReduced ? 0.55 : 1;
+
+  const getRange = (size) => (size === 'small' ? [1.2, 2.8] : size === 'large' ? [3.2, 6.4] : [2.0, 4.4]);
+  const getPalette = (style) =>
+    style === 'warm'
+      ? ['#FDE68A', '#FBBF24', '#FEF3C7', '#F59E0B']
+      : style === 'icy'
+        ? ['#BAE6FD', '#FFFFFF', '#7DD3FC', '#E0F2FE']
+        : ['#EF4444', '#22C55E', '#FBBF24', '#60A5FA'];
+
+  let width = Math.max(window.innerWidth, 1);
+  let height = Math.max(window.innerHeight, 1);
+  let particles = [];
+  let rafId = 0;
+  let lastTime = 0;
+  let elapsed = 0;
+
+  const makeParticle = (randomY, idx) => {
+    const [minR, maxR] = getRange(cfg.snowSize);
+    const r = minR + Math.random() * (maxR - minR);
+    const ratio = (r - minR) / Math.max(maxR - minR, 0.01);
+    const isFlake = cfg.snowStyle === 'flakes' ? true : cfg.snowStyle === 'dots' ? false : idx % 3 === 0;
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -r * 3 - Math.random() * 44,
+      r,
+      speedBase: 36 + ratio * 58 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2,
+      swayFreq: 0.75 + Math.random() * 0.9,
+      driftFactor: 0.45 + Math.random() * 0.95,
+      alpha: 0.7 + Math.random() * 0.28,
+      rot: Math.random() * Math.PI * 2,
+      rotBase: (Math.random() - 0.5) * 1.15,
+      isFlake,
+    };
+  };
+
+  const drawFlake = (r) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const x2 = Math.cos(a) * r;
+      const y2 = Math.sin(a) * r;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x2, y2);
+      const bl = r * 0.44;
+      const bx = x2 * 0.6;
+      const by = y2 * 0.6;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a + 0.58) * bl, by + Math.sin(a + 0.58) * bl);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a - 0.58) * bl, by + Math.sin(a - 0.58) * bl);
+    }
+    ctx.stroke();
+  };
+
+  const resizeCanvas = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(window.innerWidth, 1);
+    height = Math.max(window.innerHeight, 1);
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  const syncParticlePool = () => {
+    const [minR, maxR] = getRange(cfg.snowSize);
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.isFlake = cfg.snowStyle === 'flakes' ? true : cfg.snowStyle === 'dots' ? false : i % 3 === 0;
+      if (p.r < minR || p.r > maxR) p.r = minR + Math.random() * (maxR - minR);
+    }
+    while (particles.length < cfg.snowIntensity) {
+      particles.push(makeParticle(true, particles.length));
+    }
+    if (particles.length > cfg.snowIntensity) {
+      particles.length = cfg.snowIntensity;
+    }
+  };
+
+  const stepSnow = (now) => {
+    if (!cfg.enabled || !cfg.snowEnabled) {
+      rafId = 0;
+      ctx.clearRect(0, 0, width, height);
+      return;
+    }
+    if (!document.hidden) {
+      const rawDt = lastTime === 0 ? 1 / 60 : (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      elapsed += dt;
+      const speedMul = cfg.snowSpeed * motionScale;
+      const driftPx = (cfg.snowDrift / 100) * 44;
+
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.y += p.speedBase * speedMul * dt;
+        p.x += Math.sin(elapsed * p.swayFreq + p.phase) * driftPx * p.driftFactor * dt;
+        p.rot += p.rotBase * speedMul * dt;
+        if (p.y > height + p.r * 3) {
+          particles[i] = makeParticle(false, i);
+          continue;
+        }
+        if (p.x > width + 24) p.x = -16;
+        else if (p.x < -24) p.x = width + 16;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        if (p.isFlake) {
+          ctx.rotate(p.rot);
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = `rgba(14, 72, 128, ${(p.alpha * 0.28).toFixed(2)})`;
+          ctx.lineWidth = Math.max(1.8, p.r * 0.42);
+          drawFlake(p.r * 1.55);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${p.alpha.toFixed(2)})`;
+          ctx.lineWidth = Math.max(1.05, p.r * 0.24);
+          drawFlake(p.r * 1.55);
+        } else {
+          ctx.fillStyle = `rgba(96, 165, 220, ${(p.alpha * 0.32).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r + 0.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    rafId = window.requestAnimationFrame(stepSnow);
+  };
+
+  let lastLightsKey = '';
+  const renderLights = () => {
+    const show = cfg.enabled && cfg.lightsEnabled;
+    lightsBar.classList.toggle('hidden', !show);
+    if (!show) {
+      if (lastLightsKey !== 'off') {
+        lightsBar.innerHTML = '';
+        lastLightsKey = 'off';
+      }
+      return;
+    }
+    const w = Math.max(Math.round(lightsBar.getBoundingClientRect().width || window.innerWidth), 320);
+    const key = `${w}:${cfg.lightsStyle}`;
+    if (key === lastLightsKey) return;
+    lastLightsKey = key;
+
+    const colors = getPalette(cfg.lightsStyle);
+    const count = Math.max(10, Math.min(34, Math.round(w / 44)));
+    const segW = w / count;
+    const baseY = 4;
+    const sag = 7.5;
+    let d = `M 0 ${baseY}`;
+    let bulbsHtml = '';
+    for (let i = 0; i < count; i++) {
+      const xMid = i * segW + segW / 2;
+      const x1 = (i + 1) * segW;
+      const c = colors[i % colors.length];
+      const delay = ((i % 5) * 0.28).toFixed(2);
+      d += ` Q ${xMid.toFixed(1)} ${(baseY + sag * 1.45).toFixed(1)} ${x1.toFixed(1)} ${baseY}`;
+      bulbsHtml += `<div class="holiday-bulb-wrap" style="left:${xMid.toFixed(1)}px;top:${(baseY + sag - 1.5).toFixed(1)}px"><span class="holiday-bulb-cap"></span><span class="holiday-bulb ${i % 2 === 1 ? 'twinkle-b' : 'twinkle-a'}" style="background:${c};box-shadow:0 0 6px 1px ${c},0 0 14px 3px ${c}99;animation-delay:${delay}s"></span></div>`;
+    }
+    lightsBar.innerHTML = `<svg width="${w}" height="28" viewBox="0 0 ${w} 28" preserveAspectRatio="none" style="display:block;width:100%;height:100%"><path d="${d}" fill="none" stroke="rgba(148,163,184,0.55)" stroke-width="1.4"/></svg>${bulbsHtml}`;
+  };
+
+  const applyHolidayUI = () => {
+    triggerBtn.classList.toggle('active', cfg.enabled);
+    greetingEl.classList.toggle('hidden', !cfg.enabled || !cfg.greetingText);
+    greetingEl.textContent = `❄ ${cfg.greetingText}`;
+
+    document.getElementById('h-enabled').checked = cfg.enabled;
+    document.getElementById('h-snowEnabled').checked = cfg.snowEnabled;
+    document.getElementById('h-snowIntensity').value = cfg.snowIntensity;
+    document.getElementById('h-snowSpeed').value = cfg.snowSpeed;
+    document.getElementById('h-snowDrift').value = cfg.snowDrift;
+    document.getElementById('h-snowStyle').value = cfg.snowStyle;
+    document.getElementById('h-snowSize').value = cfg.snowSize;
+    document.getElementById('h-lightsEnabled').checked = cfg.lightsEnabled;
+    document.getElementById('h-lightsStyle').value = cfg.lightsStyle;
+    document.getElementById('h-greetingText').value = cfg.greetingText;
+    document.getElementById('hlbl-density').textContent = String(cfg.snowIntensity);
+    document.getElementById('hlbl-speed').textContent = cfg.snowSpeed.toFixed(1);
+    document.getElementById('hlbl-drift').textContent = String(cfg.snowDrift);
+
+    renderLights();
+    syncParticlePool();
+    if (cfg.enabled && cfg.snowEnabled && !rafId) {
+      lastTime = 0;
+      rafId = window.requestAnimationFrame(stepSnow);
+    } else if ((!cfg.enabled || !cfg.snowEnabled) && rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+      ctx.clearRect(0, 0, width, height);
+    }
+  };
+
+  triggerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = popover.classList.contains('hidden');
+    popover.classList.toggle('hidden', !opening);
+    triggerBtn.setAttribute('aria-expanded', String(opening));
+  });
+  popover.addEventListener('click', (e) => e.stopPropagation());
+  closeBtn.addEventListener('click', () => {
+    popover.classList.add('hidden');
+    triggerBtn.setAttribute('aria-expanded', 'false');
+  });
+  document.addEventListener('click', () => {
+    if (!popover.classList.contains('hidden')) {
+      popover.classList.add('hidden');
+      triggerBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popover.classList.contains('hidden')) {
+      popover.classList.add('hidden');
+      triggerBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  ['h-enabled', 'h-snowEnabled', 'h-snowIntensity', 'h-snowSpeed', 'h-snowDrift', 'h-snowStyle', 'h-snowSize', 'h-lightsEnabled', 'h-lightsStyle', 'h-greetingText'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const evt = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(evt, () => {
+      const key = id.slice(2);
+      if (el.type === 'checkbox') cfg[key] = el.checked;
+      else if (el.type === 'range') cfg[key] = Number(el.value);
+      else if (key === 'greetingText') cfg[key] = el.value.replace(/[<>]/g, '').slice(0, 48);
+      else cfg[key] = el.value;
+      saveCfg();
+      applyHolidayUI();
+    });
+  });
+
+  window.addEventListener('resize', () => {
+    const prevW = width;
+    const prevH = height;
+    resizeCanvas();
+    if (prevW > 1 && prevH > 1) {
+      const sx = width / prevW;
+      const sy = height / prevH;
+      for (const p of particles) {
+        p.x *= sx;
+        p.y *= sy;
+      }
+    }
+    renderLights();
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => renderLights());
+    ro.observe(lightsBar);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) lastTime = 0;
+  });
+
+  resizeCanvas();
+  applyHolidayUI();
+}
+

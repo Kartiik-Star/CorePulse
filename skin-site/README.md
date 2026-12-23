@@ -16,6 +16,7 @@
 - **Start from 6 Layout Templates:** `FPS Esports Bar`, `Streaming Compact Pill`, `Pro Workstation Grid`, `Thermal Monitor Card`, `Benchmark Lab Deck`, and `Minimalist Ticker`.
 - **Customize Everything Live:** Pick from **36 hardware sensors** (CPU/GPU/VRAM, FPS/1% Low, frame times, RAM, NVMe, Wi-Fi ping), reorder sensors, change all 5 colors, font family, corner radius, padding, opacity, glow, backdrop blur, border style, and custom header label.
 - **Download Immediately (Zero Wait):** Click **Download `.cpskin.json`** to use your skin right away on your own PC — no account and no approval needed.
+- **Editable Holiday Snow & Lights:** Click **❄ Snow & Lights** in the top bar to toggle or customize smooth falling snow (density, speed, wind drift, flake style/size), twinkling string lights (`Classic`, `Warm Gold`, `Icy Blue`), and greeting text — auto-on in December.
 - **Safe by Design:** Skins are 100% declarative JSON (`"format": "corepulse-skin"`, `"schemaVersion": 1`). Zero scripts or executable code can ever run inside a skin.
 
 ---

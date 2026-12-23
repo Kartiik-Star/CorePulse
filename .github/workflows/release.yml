@@ -37,6 +37,7 @@ jobs:
             gh release create "$TAG" \
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
+              --draft \
               --title "CorePulse $TAG — Cross-Platform Release (Win · Mac · Linux)" \
               --notes-file .github/RELEASE_NOTES.md
           fi
@@ -95,4 +96,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.create-release.outputs.tag_name }}
+          releaseDraft: true
           args: ${{ matrix.args }}

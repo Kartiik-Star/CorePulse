@@ -158,6 +158,7 @@ function buildDemoDirectory() {
       '- **Deterministic PC Grading & Comparisons:** See your overall grade (`S+`–`D`), **What This PC Is Best At**, **What It Is Not Good At**, equivalent Intel/AMD/NVIDIA components, and rigs ranked below yours (zero AI).',
       '- **Watermark-Free PDF Report:** Generate a clean PDF hardware & benchmark report with the CorePulse logo clearly visible and zero watermarks.',
       '- **MSI Afterburner-Style Overlay Maker:** Customize 36 sensors across 7 layouts, test **8 starter skins**, or import/export `.cpskin.json` skins.',
+      '- **Editable Christmas Snow & Lights:** Smooth falling snow, twinkling hanging string lights, seasonal backdrop tint, and editable greeting — auto-on in December or toggleable anytime from the toolbar snowflake button and **Settings**.',
       '',
       '---',
       '',

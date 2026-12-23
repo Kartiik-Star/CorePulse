@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download, Search } from 'lucide-react';
 import type { AppSettings, HardwareSnapshot } from '../types';
 import { evaluateThermalAlerts } from '../utils/history';
+import { formatNetRate, formatUptime } from '../utils/nativeTelemetry';
 import { celsiusToFahrenheit, formatTemperature, getThermalVisual } from '../utils/telemetry';
 
 interface SensorsTableViewProps {
@@ -36,9 +37,14 @@ export function SensorsTableView({
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
 
+  const cpuTempMissing = snapshot.isNative === true && snapshot.cpuTempAvailable === false;
+  const cpuPowerMissing = snapshot.isNative === true && snapshot.cpuPowerAvailable === false;
+  const storageTempMissing = snapshot.isNative === true && snapshot.storageTempAvailable === false;
+  const fanRpmMissing = snapshot.isNative === true && snapshot.fanRpmAvailable === false;
+
   const alerts = useMemo(
-    () => evaluateThermalAlerts(snapshot, settings.alertTempC),
-    [snapshot, settings.alertTempC],
+    () => (cpuTempMissing && snapshot.gpuTempAvailable === false ? [] : evaluateThermalAlerts(snapshot, settings.alertTempC)),
+    [snapshot, settings.alertTempC, cpuTempMissing],
   );
 
   const rows = useMemo<SensorRow[]>(() => {
@@ -50,22 +56,22 @@ export function SensorsTableView({
       id: 'cpu-pkg-temp',
       category: 'CPU',
       name: `${snapshot.cpuShortName} — Package Temperature`,
-      current: formatTemperature(snapshot.cpuPackageTempC, u),
-      min: formatTemperature(snapshot.cpuPackageTempStats.min, u),
-      max: formatTemperature(snapshot.cpuPackageTempStats.max, u),
-      avg: formatTemperature(snapshot.cpuPackageTempStats.avg, u),
-      status: pkgVis.label,
-      statusColor: pkgVis.textColor,
+      current: cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempC, u),
+      min: cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempStats.min, u),
+      max: cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempStats.max, u),
+      avg: cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempStats.avg, u),
+      status: cpuTempMissing ? 'OS Read-Only' : pkgVis.label,
+      statusColor: cpuTempMissing ? '#64748B' : pkgVis.textColor,
     });
 
     list.push({
       id: 'cpu-load',
       category: 'CPU',
-      name: `${snapshot.cpuShortName} — Total Utilization`,
+      name: `${snapshot.cpuShortName} — Total Utilization & Peak Clock`,
       current: `${snapshot.cpuLoadPct}%`,
       min: '—',
       max: '—',
-      avg: '—',
+      avg: `${snapshot.cpuClockGhz.toFixed(2)} GHz`,
       status: snapshot.cpuLoadPct >= 85 ? 'Heavy' : 'Nominal',
       statusColor: snapshot.cpuLoadPct >= 85 ? '#B45309' : '#1F7A4C',
     });
@@ -74,63 +80,65 @@ export function SensorsTableView({
       id: 'cpu-power',
       category: 'Power',
       name: `${snapshot.cpuShortName} — Package Power (RAPL)`,
-      current: `${snapshot.cpuPowerW} W`,
+      current: cpuPowerMissing ? '—' : `${snapshot.cpuPowerW} W`,
       min: '—',
-      max: `${snapshot.cpuTdpW} W rated`,
+      max: cpuPowerMissing ? '—' : `${snapshot.cpuTdpW} W rated`,
       avg: '—',
-      status: snapshot.cpuPowerW > snapshot.cpuTdpW ? 'Turbo' : 'Nominal',
-      statusColor: snapshot.cpuPowerW > snapshot.cpuTdpW ? '#0B3F7A' : '#1F7A4C',
+      status: cpuPowerMissing ? 'OS Read-Only' : snapshot.cpuPowerW > snapshot.cpuTdpW ? 'Turbo' : 'Nominal',
+      statusColor: cpuPowerMissing ? '#64748B' : snapshot.cpuPowerW > snapshot.cpuTdpW ? '#0B3F7A' : '#1F7A4C',
     });
 
     for (const core of snapshot.cores) {
+      const showTemp = !snapshot.isNative || snapshot.hasPerCoreTemps || !cpuTempMissing;
       const vis = getThermalVisual(core.tempC, snapshot.tjMaxC);
       list.push({
         id: core.id,
         category: 'CPU',
-        name: `${core.label} — Core Temp (${core.clockGhz.toFixed(1)} GHz · ${core.loadPct}%)`,
-        current: formatTemperature(core.tempC, u),
-        min: formatTemperature(core.tempStats.min, u),
-        max: formatTemperature(core.tempStats.max, u),
-        avg: formatTemperature(core.tempStats.avg, u),
-        status: vis.label,
-        statusColor: vis.textColor,
+        name: `${core.label} — ${showTemp ? 'Core Temp' : 'OS Thread'} (${core.clockGhz.toFixed(2)} GHz · ${core.loadPct}%)`,
+        current: showTemp ? formatTemperature(core.tempC, u) : `${core.loadPct}%`,
+        min: showTemp ? formatTemperature(core.tempStats.min, u) : '—',
+        max: showTemp ? formatTemperature(core.tempStats.max, u) : '—',
+        avg: showTemp ? formatTemperature(core.tempStats.avg, u) : `${core.clockGhz.toFixed(2)} GHz`,
+        status: showTemp ? vis.label : 'Live',
+        statusColor: showTemp ? vis.textColor : '#0B3F7A',
       });
     }
 
     for (const gpu of snapshot.gpus) {
+      const hasGpuTemp = !snapshot.isNative || gpu.tempC > 0;
       const gVis = getThermalVisual(gpu.tempC, 95);
       list.push({
         id: `${gpu.id}-temp`,
         category: 'GPU',
         name: `${gpu.name} — Core Temperature`,
-        current: formatTemperature(gpu.tempC, u),
-        min: formatTemperature(gpu.tempStats.min, u),
-        max: formatTemperature(gpu.tempStats.max, u),
-        avg: formatTemperature(gpu.tempStats.avg, u),
-        status: gVis.label,
-        statusColor: gVis.textColor,
+        current: hasGpuTemp ? formatTemperature(gpu.tempC, u) : '—',
+        min: hasGpuTemp ? formatTemperature(gpu.tempStats.min, u) : '—',
+        max: hasGpuTemp ? formatTemperature(gpu.tempStats.max, u) : '—',
+        avg: hasGpuTemp ? formatTemperature(gpu.tempStats.avg, u) : '—',
+        status: hasGpuTemp ? gVis.label : 'OS Read-Only',
+        statusColor: hasGpuTemp ? gVis.textColor : '#64748B',
       });
       list.push({
         id: `${gpu.id}-util`,
         category: 'GPU',
         name: `${gpu.name} — 3D Engine & VRAM`,
-        current: `${gpu.loadPct}%`,
-        min: `${gpu.vramUsedGb.toFixed(1)} GB`,
-        max: `${gpu.vramTotalGb} GB`,
-        avg: `${gpu.clockMhz} MHz`,
-        status: 'Active',
-        statusColor: '#0B3F7A',
+        current: hasGpuTemp ? `${gpu.loadPct}%` : 'Detected',
+        min: hasGpuTemp ? `${gpu.vramUsedGb.toFixed(1)} GB` : '—',
+        max: gpu.vramTotalGb > 0 ? `${gpu.vramTotalGb} GB` : '—',
+        avg: hasGpuTemp ? `${gpu.clockMhz} MHz` : '—',
+        status: hasGpuTemp ? 'Active' : 'Adapter',
+        statusColor: hasGpuTemp ? '#0B3F7A' : '#64748B',
       });
       list.push({
         id: `${gpu.id}-pwr`,
         category: 'Power',
         name: `${gpu.name} — Board Power Draw`,
-        current: `${gpu.powerW} W`,
+        current: hasGpuTemp ? `${gpu.powerW} W` : '—',
         min: '—',
         max: '—',
         avg: '—',
-        status: 'Nominal',
-        statusColor: '#1F7A4C',
+        status: hasGpuTemp ? 'Nominal' : 'OS Read-Only',
+        statusColor: hasGpuTemp ? '#1F7A4C' : '#64748B',
       });
     }
 
@@ -150,25 +158,67 @@ export function SensorsTableView({
       id: 'nvme-temp',
       category: 'Memory',
       name: 'Primary NVMe / SSD — Drive Temperature',
-      current: formatTemperature(snapshot.storageTempC, u),
+      current: storageTempMissing ? '—' : formatTemperature(snapshot.storageTempC, u),
       min: '—',
       max: '—',
       avg: '—',
-      status: snapshot.storageTempC >= 60 ? 'Warm' : 'Cool',
-      statusColor: snapshot.storageTempC >= 60 ? '#B45309' : '#1F7A4C',
+      status: storageTempMissing ? 'OS Read-Only' : snapshot.storageTempC >= 60 ? 'Warm' : 'Cool',
+      statusColor: storageTempMissing ? '#64748B' : snapshot.storageTempC >= 60 ? '#B45309' : '#1F7A4C',
     });
+
+    if (snapshot.isNative && (snapshot.diskReadMbs !== undefined || snapshot.diskWriteMbs !== undefined)) {
+      list.push({
+        id: 'disk-io',
+        category: 'Memory',
+        name: 'Disk Activity (Read / Write)',
+        current: `R ${(snapshot.diskReadMbs ?? 0).toFixed(2)} MB/s`,
+        min: '—',
+        max: `W ${(snapshot.diskWriteMbs ?? 0).toFixed(2)} MB/s`,
+        avg: '—',
+        status: 'Live',
+        statusColor: '#0B3F7A',
+      });
+    }
+
+    if (snapshot.isNative && (snapshot.netRxKbps !== undefined || snapshot.netTxKbps !== undefined)) {
+      list.push({
+        id: 'net-io',
+        category: 'Power',
+        name: 'Network Throughput (Down / Up)',
+        current: formatNetRate(snapshot.netRxKbps),
+        min: '—',
+        max: formatNetRate(snapshot.netTxKbps),
+        avg: '—',
+        status: 'Live',
+        statusColor: '#1F7A4C',
+      });
+    }
 
     list.push({
       id: 'fan-rpm',
       category: 'Power',
       name: 'System / CPU Cooling Fan Speed',
-      current: `${snapshot.fanRpm} RPM`,
+      current: fanRpmMissing ? '—' : `${snapshot.fanRpm} RPM`,
       min: '—',
       max: '—',
       avg: '—',
-      status: snapshot.fanRpm >= 2200 ? 'Turbo' : 'Nominal',
-      statusColor: snapshot.fanRpm >= 2200 ? '#0B3F7A' : '#1F7A4C',
+      status: fanRpmMissing ? 'OS Read-Only' : snapshot.fanRpm >= 2200 ? 'Turbo' : 'Nominal',
+      statusColor: fanRpmMissing ? '#64748B' : snapshot.fanRpm >= 2200 ? '#0B3F7A' : '#1F7A4C',
     });
+
+    if (snapshot.isNative && snapshot.uptimeSeconds !== undefined) {
+      list.push({
+        id: 'sys-uptime',
+        category: 'Power',
+        name: `System Uptime · Active Processes (${snapshot.processCount ?? 0})`,
+        current: formatUptime(snapshot.uptimeSeconds),
+        min: '—',
+        max: '—',
+        avg: `${snapshot.processCount ?? 0} procs`,
+        status: 'Running',
+        statusColor: '#1F7A4C',
+      });
+    }
 
     if (snapshot.battery.present) {
       list.push({
@@ -185,7 +235,7 @@ export function SensorsTableView({
     }
 
     return list;
-  }, [snapshot, settings.tempUnit]);
+  }, [snapshot, settings.tempUnit, cpuTempMissing, cpuPowerMissing, storageTempMissing, fanRpmMissing]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();

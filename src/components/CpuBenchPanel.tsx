@@ -33,9 +33,11 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cancelRef = useRef(false);
 
+  const isNative = Boolean(snapshot.isNative);
   const [mode, setMode] = useState<'single' | 'multi'>('multi');
   const [scene, setScene] = useState<CpuSceneId>('ray-pro');
   const [sourceMode, setSourceMode] = useState<'browser-cpu' | 'simulated-preset'>('browser-cpu');
+  const effectiveSource: 'browser-cpu' | 'simulated-preset' = isNative ? 'browser-cpu' : sourceMode;
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -198,7 +200,7 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
                 ? CPU_REFERENCE_SCORES[3]
                 : CPU_REFERENCE_SCORES[4];
 
-      if (sourceMode === 'simulated-preset') {
+      if (effectiveSource === 'simulated-preset') {
         return mode === 'single'
           ? Math.round(refEntry.singleCore * (0.97 + Math.random() * 0.06))
           : Math.round(refEntry.multiCore * (0.96 + Math.random() * 0.08));
@@ -231,7 +233,7 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
       setProgress(Math.round((completedUnits / totalWorkUnits) * 100));
 
       if (currentTile < TOTAL_TILES) {
-        window.setTimeout(step, sourceMode === 'simulated-preset' ? 28 : 10);
+        window.setTimeout(step, effectiveSource === 'simulated-preset' ? 28 : 10);
       } else {
         passScores.push(computeScoreFromMs(passComputeMs));
         passComputeMs = 0;
@@ -246,19 +248,27 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
           const maxP = Math.max(...passScores);
           const spreadPct = passScores.length > 1 ? Number((((maxP - minP) / Math.max(1, avgScore)) * 100).toFixed(1)) : 0.4;
           const preset = HARDWARE_PRESETS[snapshot.presetId];
-          const thermalDeltaC = mode === 'multi' ? (scene === 'matrix-avx' ? 26 : scene === 'stability-3x' ? 29 : 21) : 11;
-          const estPowerW = Math.max(18, Math.round(snapshot.cpuTdpW * (mode === 'multi' ? 1.08 : 0.38)));
+          const thermalDeltaC = isNative
+            ? 0
+            : mode === 'multi' ? (scene === 'matrix-avx' ? 26 : scene === 'stability-3x' ? 29 : 21) : 11;
+          const baseTdp = snapshot.cpuTdpW > 0 ? snapshot.cpuTdpW : 65;
+          const estPowerW = Math.max(18, Math.round(baseTdp * (mode === 'multi' ? 1.08 : 0.38)));
           const efficiencyPtsPerW = Number((avgScore / estPowerW).toFixed(1));
 
           const record: CpuScoreRecord = {
             id: `cpu-${Date.now()}`,
-            label: sourceMode === 'browser-cpu' ? `This Device (${navigator.hardwareConcurrency || 4} threads)` : preset.cpuShortName,
+            label:
+              effectiveSource === 'browser-cpu'
+                ? isNative
+                  ? `${snapshot.cpuShortName} (${navigator.hardwareConcurrency || 4}T)`
+                  : `This Device (${navigator.hardwareConcurrency || 4} threads)`
+                : preset.cpuShortName,
             mode,
             scene,
             score: avgScore,
             durationSec: Number(totalElapsed.toFixed(1)),
             createdAt: Date.now(),
-            source: sourceMode,
+            source: effectiveSource,
             spreadPct,
             thermalDeltaC,
             efficiencyPtsPerW,
@@ -349,28 +359,30 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
             </button>
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="Compute source">
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setSourceMode('browser-cpu')}
-              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
-                sourceMode === 'browser-cpu' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
-              }`}
-            >
-              Test My CPU
-            </button>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setSourceMode('simulated-preset')}
-              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
-                sourceMode === 'simulated-preset' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
-              }`}
-            >
-              Estimate Selected Rig
-            </button>
-          </div>
+          {!isNative && (
+            <div className="inline-flex p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="Compute source">
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setSourceMode('browser-cpu')}
+                className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                  sourceMode === 'browser-cpu' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
+                }`}
+              >
+                Test My CPU
+              </button>
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setSourceMode('simulated-preset')}
+                className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                  sourceMode === 'simulated-preset' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
+                }`}
+              >
+                Estimate Selected Rig
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -433,13 +445,15 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
               <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
                 <div className="text-[10.5px] font-semibold text-[#64748B]">Thermal Delta</div>
                 <div className="text-[14.5px] font-bold font-mono tabular-nums text-[#B45309]">
-                  +{lastScore.thermalDeltaC ?? 21}°C
+                  {isNative && (lastScore.thermalDeltaC ?? 0) === 0 ? '—' : `+${lastScore.thermalDeltaC ?? 21}°C`}
                 </div>
               </div>
               <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
                 <div className="text-[10.5px] font-semibold text-[#64748B]">Efficiency</div>
                 <div className="text-[14.5px] font-bold font-mono tabular-nums text-[#1F7A4C]">
-                  {lastScore.efficiencyPtsPerW ?? Number((lastScore.score / Math.max(20, snapshot.cpuTdpW)).toFixed(1))} pts/W
+                  {isNative && snapshot.cpuPowerAvailable === false
+                    ? '—'
+                    : `${lastScore.efficiencyPtsPerW ?? Number((lastScore.score / Math.max(20, snapshot.cpuTdpW || 65)).toFixed(1))} pts/W`}
                 </div>
               </div>
             </div>
@@ -503,7 +517,9 @@ export function CpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: C
             })}
           </div>
           <p className="text-[10.5px] text-[#64748B] pt-2 border-t border-[#EEF2F6]">
-            “Test My CPU” runs real tile math inside your browser; “Estimate Selected Rig” shows scaled reference estimates.
+            {isNative
+              ? 'Runs real multi-tile shading & floating-point math directly on your CPU.'
+              : '“Test My CPU” runs real tile math inside your browser; “Estimate Selected Rig” shows scaled reference estimates.'}
           </p>
         </div>
       </div>

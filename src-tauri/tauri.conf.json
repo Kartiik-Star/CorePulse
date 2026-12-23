@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",
@@ -28,12 +29,27 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Kartiik",
+    "shortDescription": "Read-only cross-platform hardware monitor & overlay studio",
+    "longDescription": "CorePulse v0.3 monitors real CPU, GPU, RAM, storage, network, battery, and top processes using zero-injection read-only OS APIs. Clean 2-folder install with repair and complete uninstall.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "windows/header.bmp",
+        "sidebarImage": "windows/sidebar.bmp",
+        "compression": "lzma",
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
+    }
   }
 }

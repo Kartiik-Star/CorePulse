@@ -20,8 +20,10 @@ import {
   Settings,
   ShieldCheck,
   Sliders,
+  Snowflake,
 } from 'lucide-react';
 import { BenchmarkView, type BenchSubTab } from './components/BenchmarkView';
+import { ChristmasLights, ChristmasSnowCanvas } from './components/ChristmasEffects';
 import { CommandPalette } from './components/CommandPalette';
 import { DownloadsView } from './components/DownloadsView';
 import { MonitorView } from './components/MonitorView';
@@ -36,6 +38,7 @@ import type {
   AppSettings,
   HardwarePresetId,
   HardwareSnapshot,
+  SystemSpecInfo,
   TelemetrySample,
   WorkloadMode,
 } from './types';
@@ -46,6 +49,14 @@ import {
   seedInitialHistory,
   snapshotToSample,
 } from './utils/history';
+import {
+  fetchNativeSpecs,
+  fetchNativeTelemetry,
+  isNativeTauriDesktop,
+  nativePayloadToSnapshot,
+  setNativeAlwaysOnTop,
+} from './utils/nativeTelemetry';
+import { DEFAULT_CHRISTMAS_CONFIG, getSeasonalBackdropClass } from './utils/seasonalTheme';
 import {
   DEFAULT_SETTINGS,
   HARDWARE_PRESETS,
@@ -119,6 +130,10 @@ export default function App() {
   const [history, setHistory] = useState<TelemetrySample[]>(() =>
     seedInitialHistory(createInitialSnapshot(settings.presetId, settings.workload), 24),
   );
+  const isNativeDesktop = isNativeTauriDesktop();
+  const [nativeSpecs, setNativeSpecs] = useState<SystemSpecInfo | null>(null);
+  const [nativeReady, setNativeReady] = useState<boolean>(() => !isNativeTauriDesktop());
+  const [nativeError, setNativeError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -127,6 +142,66 @@ export default function App() {
 
   const navItems = settings.uiMode === 'simple' ? SIMPLE_NAV_ITEMS : PRO_NAV_ITEMS;
   const accent = ACCENT_THEMES[settings.accentTheme] ?? ACCENT_THEMES.blue;
+  const xmas = settings.christmas ?? DEFAULT_CHRISTMAS_CONFIG;
+  const backdropClass = getSeasonalBackdropClass(xmas);
+
+  const loadInitialNative = () => {
+    setNativeError(null);
+    fetchNativeSpecs()
+      .then((specs) => {
+        if (specs) setNativeSpecs(specs);
+      })
+      .catch(() => {});
+    fetchNativeTelemetry()
+      .then((payload) => {
+        if (!payload) {
+          setNativeError('No telemetry payload returned from the native sensor backend.');
+          return;
+        }
+        const first = nativePayloadToSnapshot(payload);
+        setSnapshot(first);
+        setHistory([snapshotToSample(first)]);
+        setNativeReady(true);
+      })
+      .catch((err) => {
+        setNativeError(err instanceof Error ? err.message : 'Unable to reach native hardware sensors.');
+      });
+  };
+
+  useEffect(() => {
+    if (!isNativeDesktop) return;
+    let active = true;
+    fetchNativeSpecs()
+      .then((specs) => {
+        if (active && specs) setNativeSpecs(specs);
+      })
+      .catch(() => {});
+    fetchNativeTelemetry()
+      .then((payload) => {
+        if (!active) return;
+        if (!payload) {
+          setNativeError('No telemetry payload returned from the native sensor backend.');
+          return;
+        }
+        const first = nativePayloadToSnapshot(payload);
+        setSnapshot(first);
+        setHistory([snapshotToSample(first)]);
+        setNativeReady(true);
+      })
+      .catch((err) => {
+        if (active) {
+          setNativeError(err instanceof Error ? err.message : 'Unable to reach native hardware sensors.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isNativeDesktop]);
+
+  useEffect(() => {
+    if (!isNativeDesktop) return;
+    void setNativeAlwaysOnTop(settings.overlayAlwaysOnTop);
+  }, [isNativeDesktop, settings.overlayAlwaysOnTop]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -155,6 +230,22 @@ export default function App() {
 
   useEffect(() => {
     if (isPaused) return;
+    if (isNativeDesktop) {
+      const id = window.setInterval(() => {
+        fetchNativeTelemetry()
+          .then((payload) => {
+            if (!payload) return;
+            setSnapshot((prev) => {
+              const next = nativePayloadToSnapshot(payload, prev);
+              setHistory((h) => appendHistorySample(h, snapshotToSample(next)));
+              return next;
+            });
+          })
+          .catch(() => {});
+      }, settings.pollingMs);
+      return () => window.clearInterval(id);
+    }
+
     const id = window.setInterval(() => {
       tickRef.current += 1;
       setSnapshot((prev) => {
@@ -164,7 +255,7 @@ export default function App() {
       });
     }, settings.pollingMs);
     return () => window.clearInterval(id);
-  }, [isPaused, settings.pollingMs, settings.workload]);
+  }, [isNativeDesktop, isPaused, settings.pollingMs, settings.workload]);
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -178,6 +269,7 @@ export default function App() {
   };
 
   const handleSelectPreset = (presetId: HardwarePresetId) => {
+    if (isNativeDesktop) return;
     tickRef.current = 0;
     const initial = createInitialSnapshot(presetId, settings.workload);
     updateSettings({ presetId });
@@ -187,6 +279,7 @@ export default function App() {
   };
 
   const handleSelectWorkload = (workload: WorkloadMode) => {
+    if (isNativeDesktop) return;
     tickRef.current = 0;
     updateSettings({ workload });
     setSnapshot((prev) => {
@@ -194,6 +287,12 @@ export default function App() {
       setHistory((h) => appendHistorySample(h, snapshotToSample(next)));
       return next;
     });
+  };
+
+  const handleToggleChristmas = () => {
+    const nextEnabled = !xmas.enabled;
+    updateSettings({ christmas: { ...xmas, enabled: nextEnabled } });
+    showNotice(nextEnabled ? 'Holiday theme & snow enabled.' : 'Holiday theme & snow turned off.');
   };
 
   const handleResetStats = () => {
@@ -224,7 +323,8 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `corepulse-v0.3-${snapshot.presetId}-telemetry.csv`;
+    const label = isNativeDesktop ? snapshot.platform : snapshot.presetId;
+    a.download = `corepulse-v0.3-${label}-telemetry.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -236,8 +336,9 @@ export default function App() {
   const presetInfo = HARDWARE_PRESETS[settings.presetId];
 
   return (
-    <div className="min-h-screen app-canvas-backdrop flex items-stretch justify-center lg:h-screen lg:p-4">
-      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row bg-[#F4F6FA] lg:rounded-[18px] lg:border lg:border-[#D5DFEA] lg:shadow-[0_24px_64px_-22px_rgba(14,29,48,0.22)] overflow-hidden min-h-screen lg:min-h-0 lg:h-full">
+    <div className={`min-h-screen ${backdropClass} flex items-stretch justify-center lg:h-screen lg:p-4`}>
+      <ChristmasSnowCanvas config={xmas} />
+      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row bg-[#F4F6FA] lg:rounded-[18px] lg:border lg:border-[#D5DFEA] lg:shadow-[0_24px_64px_-22px_rgba(14,29,48,0.22)] overflow-hidden min-h-screen lg:min-h-0 lg:h-full relative z-10">
         {/* Deep Navy Left Sidebar Rail (Desktop) */}
         <aside className="hidden lg:flex lg:w-[244px] shrink-0 flex-col bg-[#0E1D30] text-slate-200 select-none">
           <div className="h-[62px] px-5 flex items-center justify-between border-b border-white/10">
@@ -253,6 +354,15 @@ export default function App() {
             </div>
             <span className="text-[11px] font-mono text-[#7FB3F5] font-semibold">v0.3</span>
           </div>
+          {xmas.enabled && xmas.greetingEnabled && xmas.greetingText && (
+            <div
+              data-testid="christmas-greeting"
+              className="px-4 py-1.5 bg-[#152942] border-b border-white/10 flex items-center gap-1.5 text-[11px] font-semibold text-[#FDE68A] truncate"
+            >
+              <Snowflake className="w-3 h-3 text-[#BAE6FD] shrink-0" aria-hidden="true" />
+              <span className="truncate">{xmas.greetingText}</span>
+            </div>
+          )}
 
           <nav aria-label="CorePulse navigation" className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
             {navItems.map((item) => {
@@ -316,23 +426,35 @@ export default function App() {
               </span>
             </div>
 
-            <div className="space-y-1">
-              <label htmlFor="sidebar-preset" className="block text-[11px] font-semibold text-[#8FA5BE]">
-                Simulated Machine &amp; OS
-              </label>
-              <select
-                id="sidebar-preset"
-                value={settings.presetId}
-                onChange={(e) => handleSelectPreset(e.target.value as HardwarePresetId)}
-                className="w-full rounded-lg border border-white/15 bg-[#152840] px-2.5 py-2 text-[12px] font-semibold text-white outline-none focus:border-[#60A5FA] cursor-pointer"
-              >
-                {PRESET_LIST.map((id) => (
-                  <option key={id} value={id} className="bg-[#0E1D30] text-white">
-                    {HARDWARE_PRESETS[id].shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isNativeDesktop ? (
+              <div className="rounded-lg border border-white/15 bg-[#152840] px-2.5 py-2 space-y-0.5">
+                <div className="text-[10.5px] font-semibold text-[#7FB3F5] uppercase tracking-wide">
+                  Live Native Sensors
+                </div>
+                <div className="text-[12px] font-semibold text-white truncate">
+                  {snapshot.cpuShortName}
+                </div>
+                <div className="text-[10.5px] text-[#9FB2C8] truncate">{snapshot.osLabel}</div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <label htmlFor="sidebar-preset" className="block text-[11px] font-semibold text-[#8FA5BE]">
+                  Simulated Machine &amp; OS
+                </label>
+                <select
+                  id="sidebar-preset"
+                  value={settings.presetId}
+                  onChange={(e) => handleSelectPreset(e.target.value as HardwarePresetId)}
+                  className="w-full rounded-lg border border-white/15 bg-[#152840] px-2.5 py-2 text-[12px] font-semibold text-white outline-none focus:border-[#60A5FA] cursor-pointer"
+                >
+                  {PRESET_LIST.map((id) => (
+                    <option key={id} value={id} className="bg-[#0E1D30] text-white">
+                      {HARDWARE_PRESETS[id].shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <button
               type="button"
@@ -428,6 +550,7 @@ export default function App() {
 
         {/* Right Main Content Column */}
         <div className="flex-1 flex flex-col min-w-0">
+          <ChristmasLights config={xmas} />
           {/* Top Workspace Toolbar */}
           <header className="bg-white border-b border-[#DCE3EC] px-4 sm:px-7 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div className="min-w-0">
@@ -435,44 +558,50 @@ export default function App() {
                 {activeNav.label}
               </h1>
               <p className="text-[11.5px] text-[#64748B] truncate">
-                {snapshot.cpuName} · {presetInfo.formFactor} · {isPaused ? 'Paused' : `Polling ${settings.pollingMs}ms`}
+                {isNativeDesktop && !nativeReady
+                  ? 'Reading live hardware sensors…'
+                  : `${snapshot.cpuName} · ${isNativeDesktop ? snapshot.osLabel : presetInfo.formFactor} · ${isPaused ? 'Paused' : `Polling ${settings.pollingMs}ms`}`}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {/* Mobile hardware preset selector */}
-              <select
-                aria-label="Simulated machine"
-                value={settings.presetId}
-                onChange={(e) => handleSelectPreset(e.target.value as HardwarePresetId)}
-                className="lg:hidden rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0E1D30] outline-none"
-              >
-                {PRESET_LIST.map((id) => (
-                  <option key={id} value={id}>
-                    {HARDWARE_PRESETS[id].shortLabel}
-                  </option>
-                ))}
-              </select>
+              {!isNativeDesktop && (
+                <>
+                  {/* Mobile hardware preset selector */}
+                  <select
+                    aria-label="Simulated machine"
+                    value={settings.presetId}
+                    onChange={(e) => handleSelectPreset(e.target.value as HardwarePresetId)}
+                    className="lg:hidden rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0E1D30] outline-none"
+                  >
+                    {PRESET_LIST.map((id) => (
+                      <option key={id} value={id}>
+                        {HARDWARE_PRESETS[id].shortLabel}
+                      </option>
+                    ))}
+                  </select>
 
-              <div className="inline-flex items-center p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="Workload mode">
-                {WORKLOADS.map((wl) => {
-                  const active = settings.workload === wl.id;
-                  return (
-                    <button
-                      key={wl.id}
-                      type="button"
-                      onClick={() => handleSelectWorkload(wl.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        active
-                          ? 'bg-white text-[#0E1D30] shadow-xs'
-                          : 'text-[#5B6B7F] hover:text-[#0E1D30]'
-                      }`}
-                    >
-                      {wl.label}
-                    </button>
-                  );
-                })}
-              </div>
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="Workload mode">
+                    {WORKLOADS.map((wl) => {
+                      const active = settings.workload === wl.id;
+                      return (
+                        <button
+                          key={wl.id}
+                          type="button"
+                          onClick={() => handleSelectWorkload(wl.id)}
+                          className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'bg-white text-[#0E1D30] shadow-xs'
+                              : 'text-[#5B6B7F] hover:text-[#0E1D30]'
+                          }`}
+                        >
+                          {wl.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
               <button
                 type="button"
@@ -495,6 +624,21 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={handleToggleChristmas}
+                aria-label="Toggle Christmas snow and lights"
+                aria-pressed={xmas.enabled}
+                title={xmas.enabled ? 'Turn off snow & holiday lights' : 'Turn on snow & holiday lights'}
+                className={`inline-flex items-center justify-center p-2 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                  xmas.enabled
+                    ? 'border-[#0284C7]/40 bg-[#E0F2FE] text-[#0369A1]'
+                    : 'border-[#D4DCE6] bg-[#F8FAFC] text-[#64748B] hover:text-[#0E1D30]'
+                }`}
+              >
+                <Snowflake className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="Open quick command palette"
                 title="Quick Command Palette (Ctrl+K / ⌘K)"
@@ -508,6 +652,27 @@ export default function App() {
 
           {/* Main Scrollable Viewport */}
           <main className="flex-1 px-4 sm:px-7 py-5 overflow-y-auto">
+            {isNativeDesktop && !nativeReady && activeTab !== 'settings' && activeTab !== 'downloads' ? (
+              <div className="bg-white rounded-xl border border-[#DCE3EC] py-16 px-6 text-center space-y-3">
+                <div className="text-[14px] font-bold text-[#0E1D30]">
+                  {nativeError ? 'Could not read native hardware sensors' : 'Reading live hardware sensors…'}
+                </div>
+                <p className="text-[12px] text-[#64748B] max-w-md mx-auto">
+                  {nativeError ?? 'Connecting directly to your OS CPU, RAM, storage, network, and GPU telemetry backend.'}
+                </p>
+                {nativeError && (
+                  <button
+                    type="button"
+                    onClick={loadInitialNative}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0E1D30] text-white text-[12px] font-semibold hover:opacity-90 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    Retry Sensor Scan
+                  </button>
+                )}
+              </div>
+            ) : (
+            <>
             {activeTab === 'monitor' && settings.uiMode === 'simple' && (
               <SimpleHomeView
                 snapshot={snapshot}
@@ -578,6 +743,7 @@ export default function App() {
                 presetId={settings.presetId}
                 isAdmin={!settings.simulateNonAdmin}
                 safeMode={settings.safeMode}
+                nativeSpecs={nativeSpecs}
               />
             )}
             {activeTab === 'downloads' && (
@@ -591,6 +757,7 @@ export default function App() {
             {activeTab === 'settings' && (
               <SettingsView
                 settings={settings}
+                isNativeDesktop={isNativeDesktop}
                 onUpdateSettings={updateSettings}
                 onResetDefaults={handleResetDefaults}
               />
@@ -605,6 +772,8 @@ export default function App() {
               >
                 <SourceExplorerView />
               </Suspense>
+            )}
+            </>
             )}
           </main>
         </div>
@@ -630,9 +799,12 @@ export default function App() {
           updateSettings({ uiMode: next });
           showNotice(next === 'simple' ? 'Switched to Simple Gamer Mode.' : 'Switched to Pro Studio Mode.');
         }}
+        onToggleChristmas={handleToggleChristmas}
         onExportCsv={handleExportCsv}
         safeMode={settings.safeMode}
         uiMode={settings.uiMode}
+        isNativeDesktop={isNativeDesktop}
+        snowEnabled={xmas.enabled}
       />
 
       {/* Transient action notice */}

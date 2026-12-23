@@ -426,3 +426,186 @@ pre.json-box {
 
 .footer a { color: var(--accent); text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
+
+/* Editable Christmas Snow & Twinkling String Lights */
+.holiday-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+.holiday-trigger.active {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.holiday-lights-bar {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  background: #0b1726;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 25;
+}
+
+.holiday-bulb-wrap {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.holiday-bulb-cap {
+  width: 5px;
+  height: 3px;
+  border-radius: 1px 1px 0 0;
+  background: #334155;
+  display: block;
+}
+
+.holiday-bulb {
+  position: relative;
+  width: 8px;
+  height: 11px;
+  border-radius: 2px 2px 999px 999px;
+  display: block;
+  transform-origin: top center;
+  will-change: opacity, transform;
+}
+
+.holiday-bulb::after {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  top: 2px;
+  width: 2px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.holiday-bulb.twinkle-a {
+  animation: skinTwinkleA 1.9s ease-in-out infinite;
+}
+
+.holiday-bulb.twinkle-b {
+  animation: skinTwinkleB 2.3s ease-in-out infinite;
+}
+
+@keyframes skinTwinkleA {
+  0%, 100% { opacity: 1; filter: brightness(1.22) saturate(1.18); transform: scale(1.06); }
+  45%, 65% { opacity: 0.42; filter: brightness(0.72) saturate(0.85); transform: scale(0.92); }
+}
+
+@keyframes skinTwinkleB {
+  0%, 25%, 100% { opacity: 0.45; filter: brightness(0.76) saturate(0.88); transform: scale(0.94); }
+  55%, 80% { opacity: 1; filter: brightness(1.25) saturate(1.2); transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-bulb.twinkle-a { animation-duration: 3.6s; }
+  .holiday-bulb.twinkle-b { animation-duration: 4.1s; }
+}
+
+.holiday-greeting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+}
+
+.holiday-popover {
+  position: fixed;
+  top: 62px;
+  right: 20px;
+  z-index: 70;
+  width: 272px;
+  max-width: calc(100vw - 24px);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 20px 50px -15px rgba(14, 29, 48, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.holiday-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.holiday-pop-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.holiday-pop-close:hover { color: var(--text); }
+
+.holiday-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.holiday-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.holiday-field input[type='range'] {
+  width: 100%;
+  accent-color: #0e1d30;
+}
+
+.holiday-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .nav {
+    order: 3;
+    width: 100%;
+    gap: 14px;
+    overflow-x: auto;
+  }
+}
+

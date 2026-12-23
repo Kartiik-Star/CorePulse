@@ -25,9 +25,10 @@ export function TuningView({ snapshot, settings, onUpdateSettings, onNotice }: T
   const svgRef = useRef<SVGSVGElement>(null);
 
   const locked = settings.safeMode;
+  const cpuTempMissing = Boolean(snapshot.isNative && snapshot.cpuTempAvailable === false);
   const curve = clampFanCurvePoints(settings.fanCurve);
-  const targetFanPct = interpolateFanPwm(curve, snapshot.cpuPackageTempC);
-  const targetRpm = Math.round(450 + targetFanPct * 24);
+  const targetFanPct = cpuTempMissing ? null : interpolateFanPwm(curve, snapshot.cpuPackageTempC);
+  const targetRpm = targetFanPct !== null ? Math.round(450 + targetFanPct * 24) : null;
 
   const W = 960;
   const H = 220;
@@ -175,7 +176,9 @@ export function TuningView({ snapshot, settings, onUpdateSettings, onNotice }: T
           <div>
             <h3 className="text-[14.5px] font-bold text-[#0E1D30]">Acoustic Fan Curve</h3>
             <p className="text-[11.5px] text-[#64748B] font-mono tabular-nums mt-0.5">
-              Current {formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)} → Target {targetFanPct}% PWM (~{targetRpm} RPM)
+              {cpuTempMissing
+                ? 'Current CPU Temp: — (OS Read-Only) · Curve preview ready'
+                : `Current ${formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)} → Target ${targetFanPct}% PWM (~${targetRpm} RPM)`}
             </p>
           </div>
           <div className="inline-flex p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="Fan curve presets">
@@ -221,16 +224,18 @@ export function TuningView({ snapshot, settings, onUpdateSettings, onNotice }: T
           ))}
 
           {/* Current live temp marker line */}
-          <line
-            x1={tempToX(Math.max(20, Math.min(100, snapshot.cpuPackageTempC)))}
-            y1={PAD_T}
-            x2={tempToX(Math.max(20, Math.min(100, snapshot.cpuPackageTempC)))}
-            y2={H - PAD_B}
-            stroke="#D97706"
-            strokeWidth="1.5"
-            strokeDasharray="4 4"
-            opacity="0.7"
-          />
+          {!cpuTempMissing && (
+            <line
+              x1={tempToX(Math.max(20, Math.min(100, snapshot.cpuPackageTempC)))}
+              y1={PAD_T}
+              x2={tempToX(Math.max(20, Math.min(100, snapshot.cpuPackageTempC)))}
+              y2={H - PAD_B}
+              stroke="#D97706"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+              opacity="0.7"
+            />
+          )}
 
           <polygon points={areaPoints} fill="rgba(22, 82, 168, 0.12)" />
           <polyline points={polyPoints} fill="none" stroke="#1652A8" strokeWidth="2.5" strokeLinejoin="round" />

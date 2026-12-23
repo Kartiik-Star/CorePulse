@@ -77,19 +77,104 @@ export function BenchmarkView({
 
   useEffect(() => {
     if (!isRunning) return;
-    const intervalMs = 150;
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const totalMs = durationSec * 1000;
+    const isNativeRun = Boolean(snapRef.current.isNative);
+
+    const finalizeRun = (finalFps: number[], finalFt: number[]) => {
+      const s = snapRef.current;
+      const metrics = calculateFpsMetrics(finalFps);
+      const preset = HARDWARE_PRESETS[s.presetId];
+      const machineShort = s.isNative ? s.cpuShortName : preset.cpuShortName;
+      const machineLabel = s.isNative ? s.osLabel : preset.shortLabel;
+      const cpuTempValid = !s.isNative || s.cpuTempAvailable !== false;
+      const newRun: BenchmarkRun = {
+        id: `run-${Date.now()}`,
+        name: runNameRef.current.trim() || `${machineShort} · ${durationSec}s Run`,
+        presetId: s.presetId,
+        machineLabel,
+        platform: s.platform,
+        workload: settings.workload,
+        durationSec,
+        createdAt: Date.now(),
+        ...metrics,
+        peakCpuTempC: cpuTempValid ? peaksRef.current.cpuTemp : 0,
+        peakGpuTempC: peaksRef.current.gpuTemp,
+        peakCpuPowerW: peaksRef.current.cpuPower,
+        peakGpuPowerW: peaksRef.current.gpuPower,
+        throttled: cpuTempValid && peaksRef.current.cpuTemp >= s.tjMaxC - 5,
+        fpsSamples: finalFps,
+        frameTimesMs: finalFt,
+      };
+      setRuns((old) => {
+        const updated = [newRun, ...old];
+        setCandidateId(newRun.id);
+        if (old.length > 0 && !baselineId) {
+          setBaselineId(old[0].id);
+        }
+        return updated;
+      });
+      setRunName('');
+      onNoticeRef.current(`Saved benchmark: ${metrics.avgFps} avg FPS (${metrics.low1Fps} 1% low).`);
+    };
+
+    if (isNativeRun) {
+      let rafId = 0;
+      let lastFrame = startedAt;
+      let lastUiUpdate = startedAt;
+      const collectedFps: number[] = [];
+      const collectedFt: number[] = [];
+
+      const frame = (now: number) => {
+        const dt = Math.max(1, now - lastFrame);
+        lastFrame = now;
+        const elapsed = Math.min(totalMs, now - startedAt);
+        const s = snapRef.current;
+        const fpsSample = Math.min(480, Math.max(1, Math.round(1000 / dt)));
+        collectedFps.push(fpsSample);
+        collectedFt.push(Number(dt.toFixed(2)));
+
+        const gpu = s.gpus.find((g) => g.isDiscrete) ?? s.gpus[0] ?? null;
+        peaksRef.current = {
+          cpuTemp: s.cpuTempAvailable !== false ? Math.max(peaksRef.current.cpuTemp, s.cpuPackageTempC) : 0,
+          gpuTemp: gpu && s.gpuTempAvailable !== false ? Math.max(peaksRef.current.gpuTemp ?? 0, gpu.tempC) : null,
+          cpuPower: s.cpuPowerAvailable !== false ? Math.max(peaksRef.current.cpuPower, s.cpuPowerW) : 0,
+          gpuPower: gpu ? Math.max(peaksRef.current.gpuPower ?? 0, gpu.powerW) : null,
+        };
+
+        if (now - lastUiUpdate >= 120 || elapsed >= totalMs) {
+          lastUiUpdate = now;
+          setElapsedMs(elapsed);
+          setLiveFps([...collectedFps]);
+          setLiveFrameTimes([...collectedFt]);
+        }
+
+        if (elapsed >= totalMs) {
+          setIsRunning(false);
+          finalizeRun(collectedFps, collectedFt);
+          return;
+        }
+        rafId = window.requestAnimationFrame(frame);
+      };
+
+      rafId = window.requestAnimationFrame(frame);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const intervalMs = 150;
+    const collectedFps: number[] = [];
+    const collectedFt: number[] = [];
 
     const timer = window.setInterval(() => {
-      const now = Date.now();
-      const elapsed = Math.min(totalMs, now - startedAt);
+      const elapsed = Math.min(totalMs, performance.now() - startedAt);
       const s = snapRef.current;
       const baseFps = s.fps ?? (s.platform === 'linux' ? 185 : s.platform === 'macos-arm' ? 112 : s.platform === 'macos-intel' ? 68 : 148);
       const jitter = Math.sin(elapsed / 180) * (baseFps * 0.08) + Math.cos(elapsed / 95) * (baseFps * 0.045);
       const spike = elapsed % 1650 < 170 ? -baseFps * 0.18 : 0;
       const sampleFps = Math.max(22, Math.round(baseFps + jitter + spike));
       const ft = Number((1000 / sampleFps).toFixed(2));
+      collectedFps.push(sampleFps);
+      collectedFt.push(ft);
 
       const gpu = s.gpus.find((g) => g.isDiscrete) ?? s.gpus[0] ?? null;
       peaksRef.current = {
@@ -100,48 +185,13 @@ export function BenchmarkView({
       };
 
       setElapsedMs(elapsed);
-      setLiveFps((prev) => [...prev, sampleFps]);
-      setLiveFrameTimes((prev) => [...prev, ft]);
+      setLiveFps([...collectedFps]);
+      setLiveFrameTimes([...collectedFt]);
 
       if (elapsed >= totalMs) {
         window.clearInterval(timer);
         setIsRunning(false);
-        setLiveFps((finalFps) => {
-          setLiveFrameTimes((finalFt) => {
-            const metrics = calculateFpsMetrics(finalFps);
-            const preset = HARDWARE_PRESETS[s.presetId];
-            const newRun: BenchmarkRun = {
-              id: `run-${Date.now()}`,
-              name: runNameRef.current.trim() || `${preset.cpuShortName} · ${durationSec}s Run`,
-              presetId: s.presetId,
-              machineLabel: preset.shortLabel,
-              platform: s.platform,
-              workload: settings.workload,
-              durationSec,
-              createdAt: Date.now(),
-              ...metrics,
-              peakCpuTempC: peaksRef.current.cpuTemp,
-              peakGpuTempC: peaksRef.current.gpuTemp,
-              peakCpuPowerW: peaksRef.current.cpuPower,
-              peakGpuPowerW: peaksRef.current.gpuPower,
-              throttled: peaksRef.current.cpuTemp >= s.tjMaxC - 5,
-              fpsSamples: finalFps,
-              frameTimesMs: finalFt,
-            };
-            setRuns((old) => {
-              const updated = [newRun, ...old];
-              setCandidateId(newRun.id);
-              if (old.length > 0 && !baselineId) {
-                setBaselineId(old[0].id);
-              }
-              return updated;
-            });
-            setRunName('');
-            onNoticeRef.current(`Saved benchmark: ${metrics.avgFps} avg FPS (${metrics.low1Fps} 1% low).`);
-            return finalFt;
-          });
-          return finalFps;
-        });
+        finalizeRun(collectedFps, collectedFt);
       }
     }, intervalMs);
 
@@ -151,9 +201,9 @@ export function BenchmarkView({
   const handleStart = () => {
     const gpu = snapshot.gpus.find((g) => g.isDiscrete) ?? snapshot.gpus[0] ?? null;
     peaksRef.current = {
-      cpuTemp: snapshot.cpuPackageTempC,
-      gpuTemp: gpu ? gpu.tempC : null,
-      cpuPower: snapshot.cpuPowerW,
+      cpuTemp: snapshot.isNative && snapshot.cpuTempAvailable === false ? 0 : snapshot.cpuPackageTempC,
+      gpuTemp: gpu && (!snapshot.isNative || snapshot.gpuTempAvailable !== false) ? gpu.tempC : null,
+      cpuPower: snapshot.isNative && snapshot.cpuPowerAvailable === false ? 0 : snapshot.cpuPowerW,
       gpuPower: gpu ? gpu.powerW : null,
     };
     setLiveFps([]);
@@ -167,21 +217,24 @@ export function BenchmarkView({
     if (liveFps.length >= 3) {
       const metrics = calculateFpsMetrics(liveFps);
       const preset = HARDWARE_PRESETS[snapshot.presetId];
+      const machineShort = snapshot.isNative ? snapshot.cpuShortName : preset.cpuShortName;
+      const machineLabel = snapshot.isNative ? snapshot.osLabel : preset.shortLabel;
+      const cpuTempValid = !snapshot.isNative || snapshot.cpuTempAvailable !== false;
       const partialRun: BenchmarkRun = {
         id: `run-${Date.now()}`,
-        name: runName.trim() || `${preset.cpuShortName} · Partial`,
+        name: runName.trim() || `${machineShort} · Partial`,
         presetId: snapshot.presetId,
-        machineLabel: preset.shortLabel,
+        machineLabel,
         platform: snapshot.platform,
         workload: settings.workload,
         durationSec: Math.max(1, Math.round(elapsedMs / 1000)),
         createdAt: Date.now(),
         ...metrics,
-        peakCpuTempC: peaksRef.current.cpuTemp,
+        peakCpuTempC: cpuTempValid ? peaksRef.current.cpuTemp : 0,
         peakGpuTempC: peaksRef.current.gpuTemp,
         peakCpuPowerW: peaksRef.current.cpuPower,
         peakGpuPowerW: peaksRef.current.gpuPower,
-        throttled: peaksRef.current.cpuTemp >= snapshot.tjMaxC - 5,
+        throttled: cpuTempValid && peaksRef.current.cpuTemp >= snapshot.tjMaxC - 5,
         fpsSamples: liveFps,
         frameTimesMs: liveFrameTimes,
       };
@@ -433,11 +486,17 @@ export function BenchmarkView({
           <div className="text-[11.5px] font-semibold text-[#5B6B7F]">Peak Thermals</div>
           <div className="mt-1 text-[28px] font-bold font-mono tabular-nums text-[#B45309]">
             {activeRun || isRunning
-              ? formatTemperature(isRunning ? peaksRef.current.cpuTemp : activeRun!.peakCpuTempC, settings.tempUnit)
+              ? (isRunning ? peaksRef.current.cpuTemp : activeRun!.peakCpuTempC) > 0
+                ? formatTemperature(isRunning ? peaksRef.current.cpuTemp : activeRun!.peakCpuTempC, settings.tempUnit)
+                : '—'
               : '--'}
           </div>
           <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
-            {activeRun?.throttled ? 'Throttle detected' : 'No thermal throttle'}
+            {snapshot.isNative && snapshot.cpuTempAvailable === false
+              ? 'OS Read-Only Sensor'
+              : activeRun?.throttled
+                ? 'Throttle detected'
+                : 'No thermal throttle'}
           </div>
         </div>
       </div>
@@ -590,7 +649,7 @@ export function BenchmarkView({
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums" style={{ color: accentHex }}>{run.low1Fps.toFixed(1)}</td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#64748B]">{run.avgFrameTimeMs.toFixed(1)}ms</td>
                     <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#B45309]">
-                      {formatTemperature(run.peakCpuTempC, settings.tempUnit)}
+                      {run.peakCpuTempC > 0 ? formatTemperature(run.peakCpuTempC, settings.tempUnit) : '—'}
                     </td>
                     <td className="py-2.5 px-4 text-right">
                       <div className="inline-flex items-center gap-2">

@@ -10,6 +10,9 @@ interface TelemetryChartProps {
   tjMaxC: number;
   alertTempC: number;
   hasGpu: boolean;
+  hasCpuTemp?: boolean;
+  hasCpuPower?: boolean;
+  hasGpuTemp?: boolean;
   onExportCsv: () => void;
 }
 
@@ -27,12 +30,26 @@ export function TelemetryChart({
   tjMaxC,
   alertTempC,
   hasGpu,
+  hasCpuTemp = true,
+  hasCpuPower = true,
+  hasGpuTemp = true,
   onExportCsv,
 }: TelemetryChartProps) {
-  const [metric, setMetric] = useState<ChartMetric>('cpuTemp');
+  const [metric, setMetric] = useState<ChartMetric>(hasCpuTemp ? 'cpuTemp' : 'cpuLoad');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const activeMetric: ChartMetric = metric === 'gpuTemp' && !hasGpu ? 'cpuTemp' : metric;
+  const isMetricDisabled = (id: ChartMetric): boolean => {
+    if (id === 'cpuTemp') return !hasCpuTemp;
+    if (id === 'cpuPower') return !hasCpuPower;
+    if (id === 'gpuTemp') return !hasGpu || !hasGpuTemp;
+    return false;
+  };
+
+  const activeMetric: ChartMetric = isMetricDisabled(metric)
+    ? hasCpuTemp
+      ? 'cpuTemp'
+      : 'cpuLoad'
+    : metric;
 
   const series = useMemo(() => {
     const rawValues = history.map((s) => {
@@ -153,7 +170,7 @@ export function TelemetryChart({
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center p-0.5 rounded-lg bg-[#E9EEF5]" role="tablist" aria-label="Chart metric">
             {CHART_METRICS.map((opt) => {
-              const disabled = opt.id === 'gpuTemp' && !hasGpu;
+              const disabled = isMetricDisabled(opt.id);
               const isSelected = activeMetric === opt.id;
               return (
                 <button

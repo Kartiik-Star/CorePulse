@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <canvas id="holidaySnowCanvas" class="holiday-snow-canvas" aria-hidden="true"></canvas>
     <header class="topbar">
       <a href="#gallery" class="brand">CorePulse Skins</a>
       <nav class="nav" aria-label="Primary">
@@ -25,16 +26,61 @@
         <button type="button" data-view="builder">Skin Builder</button>
         <button type="button" data-view="submit">Submit Skin</button>
       </nav>
-      <a id="mainRepoLink" class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
-        Get CorePulse
-      </a>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button type="button" class="btn sm holiday-trigger" id="btnHolidayMenu" aria-expanded="false" aria-controls="holidayPopover" title="Customize Christmas snow & lights">
+          ❄ Snow &amp; Lights
+        </button>
+        <a id="mainRepoLink" class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
+          Get CorePulse
+        </a>
+      </div>
     </header>
+    <div id="holidayLightsBar" class="holiday-lights-bar hidden" aria-hidden="true"></div>
+    <div id="holidayPopover" class="holiday-popover hidden" role="dialog" aria-label="Holiday snow and lights settings">
+      <div class="holiday-pop-head">
+        <strong>Christmas &amp; Snow</strong>
+        <button type="button" class="holiday-pop-close" id="btnHolidayClose" aria-label="Close holiday settings">×</button>
+      </div>
+      <label class="holiday-row"><span>Festive Mode</span><input type="checkbox" id="h-enabled" /></label>
+      <label class="holiday-row"><span>Falling Snow</span><input type="checkbox" id="h-snowEnabled" /></label>
+      <label class="holiday-field"><span>Density (<strong id="hlbl-density">48</strong>)</span><input type="range" id="h-snowIntensity" min="10" max="120" /></label>
+      <label class="holiday-field"><span>Speed (<strong id="hlbl-speed">1.0</strong>×)</span><input type="range" id="h-snowSpeed" min="0.3" max="2.5" step="0.1" /></label>
+      <label class="holiday-field"><span>Wind Drift (<strong id="hlbl-drift">40</strong>%)</span><input type="range" id="h-snowDrift" min="0" max="100" /></label>
+      <div class="holiday-grid-2">
+        <label class="holiday-field"><span>Flake Style</span>
+          <select id="h-snowStyle">
+            <option value="mixed">Mixed</option>
+            <option value="flakes">Flakes</option>
+            <option value="dots">Dots</option>
+          </select>
+        </label>
+        <label class="holiday-field"><span>Flake Size</span>
+          <select id="h-snowSize">
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+      </div>
+      <label class="holiday-row"><span>String Lights</span><input type="checkbox" id="h-lightsEnabled" /></label>
+      <label class="holiday-field"><span>Lights Palette</span>
+        <select id="h-lightsStyle">
+          <option value="classic">Classic</option>
+          <option value="warm">Warm Gold</option>
+          <option value="icy">Icy Blue</option>
+        </select>
+      </label>
+      <label class="holiday-field"><span>Greeting Text</span>
+        <input type="text" id="h-greetingText" maxlength="48" placeholder="Merry Christmas!" />
+      </label>
+    </div>
 
     <main class="container">
       <!-- GALLERY VIEW -->
       <section id="view-gallery">
         <div class="hero">
           <div>
+            <div id="holidayGreeting" class="holiday-greeting hidden">❄ Merry Christmas!</div>
             <h1>Custom Overlay Skins for CorePulse</h1>
             <p>
               Pure declarative <code>.cpskin.json</code> skins — zero scripts, zero ads, 100% free &amp; safe.

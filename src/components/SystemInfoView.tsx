@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Download, Search } from 'lucide-react';
-import type { HardwarePresetId } from '../types';
+import type { HardwarePresetId, SystemSpecInfo } from '../types';
 import { formatSpecsForClipboard, getSystemSpecs } from '../utils/telemetry';
 
 interface SystemInfoViewProps {
   presetId: HardwarePresetId;
   isAdmin: boolean;
   safeMode: boolean;
+  nativeSpecs?: SystemSpecInfo | null;
 }
 
-export function SystemInfoView({ presetId, isAdmin, safeMode }: SystemInfoViewProps) {
+export function SystemInfoView({ presetId, isAdmin, safeMode, nativeSpecs }: SystemInfoViewProps) {
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState('');
-  const specs = getSystemSpecs(presetId, isAdmin, safeMode);
+  const specs = nativeSpecs ?? getSystemSpecs(presetId, isAdmin, safeMode);
 
   const groups = useMemo<Array<{ title: string; rows: Array<[string, string]> }>>(
     () => [
@@ -102,7 +103,8 @@ export function SystemInfoView({ presetId, isAdmin, safeMode }: SystemInfoViewPr
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `corepulse-specs-${presetId}.json`;
+    const targetSlug = nativeSpecs ? specs.platform : presetId;
+    a.download = `corepulse-specs-${targetSlug}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

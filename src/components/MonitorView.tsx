@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, BatteryCharging, BatteryMedium, Gamepad2, HardDrive, MonitorCog, ShieldCheck } from 'lucide-react';
+import { Activity, AlertTriangle, BatteryCharging, BatteryMedium, Gamepad2, HardDrive, MonitorCog, Network, ShieldCheck } from 'lucide-react';
 import type { AppSettings, HardwareSnapshot, TelemetrySample } from '../types';
 import { evaluateThermalAlerts } from '../utils/history';
+import { formatNetRate, formatUptime } from '../utils/nativeTelemetry';
 import { formatTemperature, getThermalVisual, selectVisibleGpus } from '../utils/telemetry';
 import { TelemetryChart } from './TelemetryChart';
 
@@ -37,6 +38,10 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
   const headroom = Math.max(0, snapshot.tjMaxC - snapshot.cpuPackageTempC);
   const powerPct = Math.min(100, Math.round((snapshot.cpuPowerW / Math.max(snapshot.cpuTdpW, 1)) * 100));
 
+  const cpuTempMissing = snapshot.isNative === true && snapshot.cpuTempAvailable === false;
+  const cpuPowerMissing = snapshot.isNative === true && snapshot.cpuPowerAvailable === false;
+  const gpuTempMissing = snapshot.isNative === true && snapshot.gpuTempAvailable === false;
+
   return (
     <div className="space-y-5">
       {/* Non-admin elevation diagnostic banner */}
@@ -50,7 +55,7 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
             <div>
               <span className="font-semibold">Standard user mode active.</span>{' '}
               <span className="text-amber-800">
-                LibreHardwareMonitorLib 0.9.6 requires administrator rights for PawnIO / MSR per-core temperature sensors.
+                Low-level MSR per-core temperature sensors require elevated driver access.
               </span>
             </div>
           </div>
@@ -66,7 +71,7 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
       )}
 
       {/* Thermal Warning Banner */}
-      {alerts.length > 0 && (
+      {alerts.length > 0 && !cpuTempMissing && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs font-medium"
@@ -85,20 +90,24 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-5 py-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#5B6B7F]">
             <span>CPU Package</span>
-            <span style={{ color: settings.simulateNonAdmin ? '#64748B' : pkgVisual.textColor }}>
-              {settings.simulateNonAdmin ? 'Restricted' : pkgVisual.label}
+            <span style={{ color: settings.simulateNonAdmin || cpuTempMissing ? '#64748B' : pkgVisual.textColor }}>
+              {settings.simulateNonAdmin ? 'Restricted' : cpuTempMissing ? 'OS Read-Only' : pkgVisual.label}
             </span>
           </div>
           <div
             className="mt-1.5 text-[28px] sm:text-[30px] leading-tight font-bold font-mono tabular-nums tracking-tight"
-            style={{ color: settings.simulateNonAdmin ? '#64748B' : pkgVisual.textColor }}
+            style={{ color: settings.simulateNonAdmin || cpuTempMissing ? '#64748B' : pkgVisual.textColor }}
           >
-            {settings.simulateNonAdmin ? '--' : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
+            {settings.simulateNonAdmin || cpuTempMissing
+              ? '--'
+              : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
           </div>
           <div className="mt-1 text-[11.5px] text-[#64748B] font-mono tabular-nums">
             {settings.simulateNonAdmin
               ? 'Elevation required'
-              : `Tj. Max ${formatTemperature(snapshot.tjMaxC, settings.tempUnit)} · ${formatTemperature(headroom, settings.tempUnit)} headroom`}
+              : cpuTempMissing
+                ? 'Temp sensor not exposed by OS'
+                : `Tj. Max ${formatTemperature(snapshot.tjMaxC, settings.tempUnit)} · ${formatTemperature(headroom, settings.tempUnit)} headroom`}
           </div>
         </div>
 
@@ -120,16 +129,30 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
 
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-5 py-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#5B6B7F]">
-            <span>Package Power</span>
-            <span className="font-mono tabular-nums text-[#64748B]">TDP {snapshot.cpuTdpW}W</span>
+            <span>{cpuPowerMissing ? 'Memory Used' : 'Package Power'}</span>
+            <span className="font-mono tabular-nums text-[#64748B]">
+              {cpuPowerMissing ? `${snapshot.memory.totalGb} GB RAM` : `TDP ${snapshot.cpuTdpW}W`}
+            </span>
           </div>
           <div className="mt-1.5 text-[28px] sm:text-[30px] leading-tight font-bold font-mono tabular-nums tracking-tight text-[#0E1D30]">
-            {settings.simulateNonAdmin ? '--' : `${snapshot.cpuPowerW}W`}
+            {settings.simulateNonAdmin
+              ? '--'
+              : cpuPowerMissing
+                ? `${snapshot.memory.loadPct}%`
+                : `${snapshot.cpuPowerW}W`}
           </div>
           <div className="mt-2 h-[5px] w-full rounded-full bg-[#E8EEF5] overflow-hidden">
             <div
               className="h-full rounded-full bg-[#B45309] transition-transform duration-300 origin-left"
-              style={{ transform: `scaleX(${settings.simulateNonAdmin ? 0 : powerPct / 100})` }}
+              style={{
+                transform: `scaleX(${
+                  settings.simulateNonAdmin
+                    ? 0
+                    : cpuPowerMissing
+                      ? Math.min(100, snapshot.memory.loadPct) / 100
+                      : powerPct / 100
+                })`,
+              }}
             />
           </div>
         </div>
@@ -145,16 +168,20 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
                       ? 'Discrete GPU'
                       : 'Integrated GPU'}
                 </span>
-                <span className="font-mono tabular-nums text-[#64748B]">{primaryGpu.loadPct}%</span>
+                <span className="font-mono tabular-nums text-[#64748B]">
+                  {gpuTempMissing && primaryGpu.loadPct === 0 ? 'Detected' : `${primaryGpu.loadPct}%`}
+                </span>
               </div>
               <div
                 className="mt-1.5 text-[28px] sm:text-[30px] leading-tight font-bold font-mono tabular-nums tracking-tight"
-                style={{ color: getThermalVisual(primaryGpu.tempC, 95).textColor }}
+                style={{ color: gpuTempMissing ? '#0E1D30' : getThermalVisual(primaryGpu.tempC, 95).textColor }}
               >
-                {formatTemperature(primaryGpu.tempC, settings.tempUnit)}
+                {gpuTempMissing ? '--' : formatTemperature(primaryGpu.tempC, settings.tempUnit)}
               </div>
               <div className="mt-1 text-[11.5px] text-[#64748B] truncate font-mono tabular-nums">
-                {primaryGpu.powerW}W · {primaryGpu.vramUsedGb.toFixed(1)}/{primaryGpu.vramTotalGb} GB {snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'}
+                {gpuTempMissing
+                  ? primaryGpu.name
+                  : `${primaryGpu.powerW}W · ${primaryGpu.vramUsedGb.toFixed(1)}/${primaryGpu.vramTotalGb} GB ${snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'}`}
               </div>
             </>
           ) : (
@@ -182,6 +209,9 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
           tjMaxC={snapshot.tjMaxC}
           alertTempC={settings.alertTempC}
           hasGpu={primaryGpu !== null}
+          hasCpuTemp={!cpuTempMissing}
+          hasCpuPower={!cpuPowerMissing}
+          hasGpuTemp={!gpuTempMissing}
           onExportCsv={onExportCsv}
         />
       )}
@@ -191,12 +221,16 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-[14.5px] font-bold text-[#0E1D30]">
-              Per-Core Temperatures &amp; Clocks
+              {snapshot.isNative && !snapshot.hasPerCoreTemps
+                ? 'Per-Thread Utilization & Clocks'
+                : 'Per-Core Temperatures & Clocks'}
             </h3>
             <p className="text-[11.5px] text-[#64748B]">
               {snapshot.hasPerCoreTemps
                 ? `${snapshot.cores.length} cores monitored individually${isHybrid ? ` (${pCoreCount} P-Cores + ${eCoreCount} E-Cores)` : ''} · Relative to ${formatTemperature(snapshot.tjMaxC, settings.tempUnit)} Tj. Max`
-                : 'Single CPU package sensor fallback on legacy hardware'}
+                : snapshot.isNative
+                  ? `${snapshot.cores.length} live OS threads monitored · Real clock & load from OS`
+                  : 'Single CPU package sensor fallback on legacy hardware'}
             </p>
           </div>
 
@@ -247,8 +281,11 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
             data-testid="core-grid"
           >
             {displayedCores.map((core) => {
+              const showCoreTemp = !snapshot.isNative || snapshot.hasPerCoreTemps || snapshot.cpuTempAvailable;
               const visual = getThermalVisual(core.tempC, snapshot.tjMaxC);
-              const pct = Math.max(6, Math.min(100, Math.round((core.tempC / Math.max(snapshot.tjMaxC, 50)) * 100)));
+              const pct = showCoreTemp
+                ? Math.max(6, Math.min(100, Math.round((core.tempC / Math.max(snapshot.tjMaxC, 50)) * 100)))
+                : Math.max(4, Math.min(100, core.loadPct));
 
               return (
                 <article
@@ -265,12 +302,12 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
                   <div className="mt-1.5 flex items-baseline justify-between gap-2">
                     <span
                       className="text-[24px] leading-tight font-bold font-mono tabular-nums tracking-tight"
-                      style={{ color: visual.textColor }}
+                      style={{ color: showCoreTemp ? visual.textColor : '#0E1D30' }}
                     >
-                      {formatTemperature(core.tempC, settings.tempUnit)}
+                      {showCoreTemp ? formatTemperature(core.tempC, settings.tempUnit) : `${core.loadPct}%`}
                     </span>
                     <span className="text-[11px] font-medium font-mono tabular-nums text-[#64748B]">
-                      {core.clockGhz.toFixed(1)} GHz
+                      {core.clockGhz.toFixed(2)} GHz
                     </span>
                   </div>
 
@@ -280,21 +317,27 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
                     aria-valuenow={pct}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-label={`${core.label} temperature relative to Tj Max`}
+                    aria-label={`${core.label} ${showCoreTemp ? 'temperature relative to Tj Max' : 'utilization'}`}
                   >
                     <div
                       className="h-full rounded-full transition-transform duration-300 origin-left"
                       style={{
-                        backgroundColor: visual.barColor,
+                        backgroundColor: showCoreTemp ? visual.barColor : '#1652A8',
                         transform: `scaleX(${pct / 100})`,
                       }}
                     />
                   </div>
 
                   <div className="mt-2 flex items-center justify-between text-[10.5px] font-mono tabular-nums text-[#64748B]">
-                    <span>Min {formatTemperature(core.tempStats.min, settings.tempUnit)}</span>
-                    <span>Avg {formatTemperature(core.tempStats.avg, settings.tempUnit)}</span>
-                    <span>Max {formatTemperature(core.tempStats.max, settings.tempUnit)}</span>
+                    {showCoreTemp ? (
+                      <>
+                        <span>Min {formatTemperature(core.tempStats.min, settings.tempUnit)}</span>
+                        <span>Avg {formatTemperature(core.tempStats.avg, settings.tempUnit)}</span>
+                        <span>Max {formatTemperature(core.tempStats.max, settings.tempUnit)}</span>
+                      </>
+                    ) : (
+                      <span>Live OS thread frequency &amp; load</span>
+                    )}
                   </div>
                 </article>
               );
@@ -306,6 +349,7 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
       {/* Subsystems Grid: GPUs, Memory, Battery, FPS */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {visibleGpus.map((gpu) => {
+          const hasLiveGpuTemp = !snapshot.isNative || gpu.tempC > 0;
           const gpuVis = getThermalVisual(gpu.tempC, 95);
           const vramPct = Math.min(100, Math.round((gpu.vramUsedGb / Math.max(gpu.vramTotalGb, 1)) * 100));
           return (
@@ -321,21 +365,25 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
                 </div>
                 <div className="text-[13.5px] font-bold text-[#0E1D30] truncate">{gpu.name}</div>
                 <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
-                  {gpu.loadPct}% load · {gpu.clockMhz} MHz · {gpu.powerW}W · {snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'} {gpu.vramUsedGb.toFixed(1)}/{gpu.vramTotalGb} GB
+                  {hasLiveGpuTemp
+                    ? `${gpu.loadPct}% load · ${gpu.clockMhz} MHz · ${gpu.powerW}W · ${snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'} ${gpu.vramUsedGb.toFixed(1)}/${gpu.vramTotalGb} GB`
+                    : `${gpu.vramTotalGb > 0 ? `${gpu.vramTotalGb} GB Adapter RAM · ` : ''}OS Display Adapter Detected`}
                 </div>
-                <div className="h-[4px] w-full max-w-[220px] rounded-full bg-[#E8EEF5] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#1652A8] transition-transform duration-300 origin-left"
-                    style={{ transform: `scaleX(${vramPct / 100})` }}
-                  />
-                </div>
+                {gpu.vramTotalGb > 0 && (
+                  <div className="h-[4px] w-full max-w-[220px] rounded-full bg-[#E8EEF5] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#1652A8] transition-transform duration-300 origin-left"
+                      style={{ transform: `scaleX(${vramPct / 100})` }}
+                    />
+                  </div>
+                )}
               </div>
               <div className="text-right shrink-0">
-                <div className="text-[22px] font-bold font-mono tabular-nums" style={{ color: gpuVis.textColor }}>
-                  {formatTemperature(gpu.tempC, settings.tempUnit)}
+                <div className="text-[22px] font-bold font-mono tabular-nums" style={{ color: hasLiveGpuTemp ? gpuVis.textColor : '#64748B' }}>
+                  {hasLiveGpuTemp ? formatTemperature(gpu.tempC, settings.tempUnit) : '--'}
                 </div>
-                <div className="text-[11px] font-medium" style={{ color: gpuVis.textColor }}>
-                  {gpuVis.label}
+                <div className="text-[11px] font-medium" style={{ color: hasLiveGpuTemp ? gpuVis.textColor : '#64748B' }}>
+                  {hasLiveGpuTemp ? gpuVis.label : 'Read-Only'}
                 </div>
               </div>
             </div>
@@ -353,7 +401,9 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
               {snapshot.memory.usedGb.toFixed(1)} / {snapshot.memory.totalGb} GB
             </div>
             <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
-              SSD {formatTemperature(snapshot.storageTempC, settings.tempUnit)} · Fan {snapshot.fanRpm} RPM
+              {snapshot.isNative && !snapshot.storageTempAvailable && !snapshot.fanRpmAvailable
+                ? 'Live Physical RAM Utilization'
+                : `SSD ${snapshot.storageTempAvailable === false ? '--' : formatTemperature(snapshot.storageTempC, settings.tempUnit)} · Fan ${snapshot.fanRpmAvailable === false ? '--' : `${snapshot.fanRpm} RPM`}`}
             </div>
             <div className="h-[4px] w-full max-w-[220px] rounded-full bg-[#E8EEF5] overflow-hidden">
               <div
@@ -432,6 +482,111 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
           </div>
         )}
       </div>
+
+      {/* Live Native OS Network, Storage Volumes, Uptime & Top Processes */}
+      {snapshot.isNative && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          {/* Network + Disk I/O + Mounted Volumes */}
+          <section className="lg:col-span-5 bg-white rounded-xl border border-[#DCE3EC] p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#0E1D30]">
+                <Network className="w-4 h-4 text-[#1652A8] shrink-0" aria-hidden="true" />
+                <span>Live I/O &amp; Storage Volumes</span>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                Uptime {formatUptime(snapshot.uptimeSeconds)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 text-[11.5px] font-mono tabular-nums">
+              <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2">
+                <div className="text-[10.5px] font-sans font-semibold text-[#5B6B7F]">Network Down / Up</div>
+                <div className="mt-0.5 text-[13px] font-bold text-[#0E1D30]">
+                  ↓ {formatNetRate(snapshot.netRxKbps)}
+                </div>
+                <div className="text-[11px] text-[#64748B]">↑ {formatNetRate(snapshot.netTxKbps)}</div>
+              </div>
+              <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2">
+                <div className="text-[10.5px] font-sans font-semibold text-[#5B6B7F]">Disk Read / Write</div>
+                <div className="mt-0.5 text-[13px] font-bold text-[#0E1D30]">
+                  R {(snapshot.diskReadMbs ?? 0).toFixed(2)} MB/s
+                </div>
+                <div className="text-[11px] text-[#64748B]">W {(snapshot.diskWriteMbs ?? 0).toFixed(2)} MB/s</div>
+              </div>
+            </div>
+
+            {snapshot.disks && snapshot.disks.length > 0 && (
+              <div className="space-y-2 pt-1">
+                {snapshot.disks.map((d) => (
+                  <div key={`${d.mountPoint}-${d.name}`} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                      <span className="font-semibold text-[#0E1D30] truncate">
+                        {d.mountPoint} <span className="font-normal text-[#64748B]">({d.name})</span>
+                      </span>
+                      <span className="font-mono tabular-nums text-[#475569] shrink-0">
+                        {d.usedGb.toFixed(0)} / {d.totalGb.toFixed(0)} GB ({d.usedPct}%)
+                      </span>
+                    </div>
+                    <div className="h-[4px] w-full rounded-full bg-[#E8EEF5] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-transform duration-300 origin-left"
+                        style={{
+                          backgroundColor: d.usedPct >= 90 ? '#B91C1C' : '#1652A8',
+                          transform: `scaleX(${Math.min(100, d.usedPct) / 100})`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Live Top Processes Table */}
+          <section className="lg:col-span-7 bg-white rounded-xl border border-[#DCE3EC] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#0E1D30]">
+                <Activity className="w-4 h-4 text-[#1652A8] shrink-0" aria-hidden="true" />
+                <span>Top Running Processes</span>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                {snapshot.processCount ?? snapshot.topProcesses?.length ?? 0} total active
+              </span>
+            </div>
+
+            {snapshot.topProcesses && snapshot.topProcesses.length > 0 ? (
+              <div className="overflow-x-auto max-h-[230px] overflow-y-auto">
+                <table className="w-full text-left border-collapse text-[12px]">
+                  <thead className="sticky top-0 bg-white border-b border-[#E2E8F0] text-[10.5px] font-semibold text-[#5B6B7F]">
+                    <tr>
+                      <th className="py-1.5 pr-3">Process</th>
+                      <th className="py-1.5 px-2 text-right">PID</th>
+                      <th className="py-1.5 px-2 text-right">CPU</th>
+                      <th className="py-1.5 pl-2 text-right">Memory</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EEF2F6]">
+                    {snapshot.topProcesses.map((p) => (
+                      <tr key={p.pid} className="hover:bg-[#F8FAFC]">
+                        <td className="py-1.5 pr-3 font-medium text-[#0E1D30] truncate max-w-[210px]">{p.name}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums text-[#64748B]">{p.pid}</td>
+                        <td className="py-1.5 px-2 text-right font-mono font-semibold tabular-nums text-[#0B3F7A]">
+                          {p.cpuPct.toFixed(1)}%
+                        </td>
+                        <td className="py-1.5 pl-2 text-right font-mono tabular-nums text-[#0E1D30]">
+                          {p.memoryMb >= 1024 ? `${(p.memoryMb / 1024).toFixed(2)} GB` : `${p.memoryMb.toFixed(0)} MB`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-[#64748B]">Sampling active OS processes…</div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -97,6 +97,21 @@ export interface BatteryReading {
   healthPct?: number;
 }
 
+export interface DiskReading {
+  name: string;
+  mountPoint: string;
+  usedGb: number;
+  totalGb: number;
+  usedPct: number;
+}
+
+export interface ProcessReading {
+  pid: number;
+  name: string;
+  cpuPct: number;
+  memoryMb: number;
+}
+
 export interface HardwareSnapshot {
   presetId: HardwarePresetId;
   platform: PlatformTarget;
@@ -123,6 +138,20 @@ export interface HardwareSnapshot {
   fpsLow1: number | null;
   frameTimeMs: number | null;
   fpsAppName: string | null;
+  isNative?: boolean;
+  cpuTempAvailable?: boolean;
+  cpuPowerAvailable?: boolean;
+  gpuTempAvailable?: boolean;
+  storageTempAvailable?: boolean;
+  fanRpmAvailable?: boolean;
+  netRxKbps?: number;
+  netTxKbps?: number;
+  diskReadMbs?: number;
+  diskWriteMbs?: number;
+  disks?: DiskReading[];
+  processCount?: number;
+  topProcesses?: ProcessReading[];
+  uptimeSeconds?: number;
   timestamp: number;
 }
 
@@ -236,6 +265,26 @@ export interface BenchmarkRun {
   frameTimesMs: number[];
 }
 
+export type SnowFlakeSize = 'small' | 'medium' | 'large';
+export type SnowFlakeStyle = 'flakes' | 'dots' | 'mixed';
+export type LightsStyle = 'warm' | 'classic' | 'icy';
+export type SeasonalTint = 'none' | 'winter' | 'festive';
+
+export interface ChristmasConfig {
+  enabled: boolean;
+  snowEnabled: boolean;
+  snowIntensity: number;
+  snowSpeed: number;
+  snowSize: SnowFlakeSize;
+  snowDrift: number;
+  snowStyle: SnowFlakeStyle;
+  lightsEnabled: boolean;
+  lightsStyle: LightsStyle;
+  paletteTint: SeasonalTint;
+  greetingEnabled: boolean;
+  greetingText: string;
+}
+
 export interface AppSettings {
   tempUnit: TemperatureUnit;
   pollingMs: number;
@@ -271,6 +320,7 @@ export interface AppSettings {
   fanCurve: FanCurvePoint[];
   presetId: HardwarePresetId;
   workload: WorkloadMode;
+  christmas: ChristmasConfig;
 }
 
 export interface CSharpProjectFile {

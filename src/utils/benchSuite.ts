@@ -225,10 +225,14 @@ export function classifyCpuTier(score: number, mode: 'single' | 'multi'): string
 
 export function evaluateSystemVerdict(snapshot: HardwareSnapshot, alertTempC: number): SystemVerdict {
   const gpu = snapshot.gpus.find((g) => g.isDiscrete) ?? snapshot.gpus[0] ?? null;
-  const maxTemp = Math.max(snapshot.cpuPackageTempC, gpu?.tempC ?? 0);
+  const cpuTempOk = !snapshot.isNative || snapshot.cpuTempAvailable !== false;
+  const gpuTempOk = gpu !== null && (!snapshot.isNative || snapshot.gpuTempAvailable !== false) && gpu.tempC > 0;
+  const cpuTemp = cpuTempOk ? snapshot.cpuPackageTempC : 0;
+  const gpuTemp = gpuTempOk ? gpu.tempC : 0;
+  const maxTemp = Math.max(cpuTemp, gpuTemp);
   const ramPct = snapshot.memory.loadPct;
 
-  if (snapshot.cpuPackageTempC >= snapshot.tjMaxC - 5 || maxTemp >= alertTempC + 6) {
+  if ((cpuTempOk && snapshot.cpuPackageTempC >= snapshot.tjMaxC - 5) || (maxTemp > 0 && maxTemp >= alertTempC + 6)) {
     return {
       status: 'hot',
       headline: 'Running hot — check cooling',
@@ -236,7 +240,7 @@ export function evaluateSystemVerdict(snapshot: HardwareSnapshot, alertTempC: nu
       color: '#B91C1C',
     };
   }
-  if (maxTemp >= alertTempC || ramPct >= 90) {
+  if ((maxTemp > 0 && maxTemp >= alertTempC) || ramPct >= 90) {
     return {
       status: 'warm',
       headline: maxTemp >= alertTempC ? 'Getting warm under load' : 'Memory is almost full',
@@ -245,6 +249,14 @@ export function evaluateSystemVerdict(snapshot: HardwareSnapshot, alertTempC: nu
           ? 'Temps are above your alert threshold. Fine for short bursts, worth monitoring for long sessions.'
           : 'Closing unused browser tabs or background apps can keep gaming smooth.',
       color: '#B45309',
+    };
+  }
+  if (snapshot.isNative && !cpuTempOk && !gpuTempOk) {
+    return {
+      status: snapshot.cpuLoadPct >= 88 ? 'warm' : 'healthy',
+      headline: snapshot.cpuLoadPct >= 88 ? 'CPU is busy right now' : 'Live hardware looks healthy',
+      summary: `CPU ${snapshot.cpuLoadPct}% · RAM ${ramPct}% used · Read-only OS mode (raw CPU temp not exposed without a kernel driver).`,
+      color: snapshot.cpuLoadPct >= 88 ? '#B45309' : '#1F7A4C',
     };
   }
   if (snapshot.fps !== null && gpu && gpu.loadPct >= 85 && snapshot.cpuLoadPct < 75) {

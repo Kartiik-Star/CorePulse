@@ -31,6 +31,20 @@
     #EAEFF5;
 }
 
+.app-canvas-winter {
+  background:
+    radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.14), transparent 45%),
+    radial-gradient(circle at 88% 100%, rgba(14, 65, 118, 0.11), transparent 48%),
+    #E4EDF7;
+}
+
+.app-canvas-festive {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(185, 28, 28, 0.08), transparent 42%),
+    radial-gradient(circle at 90% 100%, rgba(21, 128, 61, 0.09), transparent 46%),
+    #EDF1F5;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -41,6 +55,54 @@
   }
   50% {
     opacity: 0.72;
+  }
+}
+
+@keyframes festiveTwinkleA {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1.22) saturate(1.18);
+    transform: scale(1.06);
+  }
+  45%, 65% {
+    opacity: 0.42;
+    filter: brightness(0.72) saturate(0.85);
+    transform: scale(0.92);
+  }
+}
+
+@keyframes festiveTwinkleB {
+  0%, 25%, 100% {
+    opacity: 0.45;
+    filter: brightness(0.76) saturate(0.88);
+    transform: scale(0.94);
+  }
+  55%, 80% {
+    opacity: 1;
+    filter: brightness(1.25) saturate(1.2);
+    transform: scale(1.08);
+  }
+}
+
+.festive-bulb {
+  will-change: opacity, transform;
+  transform-origin: top center;
+}
+
+.festive-bulb-a {
+  animation: festiveTwinkleA 1.9s ease-in-out infinite;
+}
+
+.festive-bulb-b {
+  animation: festiveTwinkleB 2.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-bulb-a {
+    animation-duration: 3.6s;
+  }
+  .festive-bulb-b {
+    animation-duration: 4.1s;
   }
 }
 

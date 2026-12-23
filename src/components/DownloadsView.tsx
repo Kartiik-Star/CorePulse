@@ -1,5 +1,7 @@
-import { Cpu, Download, ExternalLink, Laptop, Monitor, ShieldCheck, Terminal } from 'lucide-react';
+import { useState } from 'react';
+import { Cpu, Download, ExternalLink, Laptop, Monitor, ShieldCheck, Terminal, Wrench } from 'lucide-react';
 import type { HardwarePresetId } from '../types';
+import { InstallerStudioModal } from './InstallerStudioModal';
 
 interface DownloadsViewProps {
   onSelectPreset: (presetId: HardwarePresetId) => void;
@@ -23,9 +25,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'windows',
     title: 'Windows 10 / 11',
     subtitle: 'x64 & ARM64 · Desktop & Laptop',
-    packageFormat: '.exe / .msi (v0.2 live now · v0.3 target)',
-    backendApi: 'NVML · ADL/ADLX · IGCL · PDH · WMI',
-    status: 'Current v0.2 on GitHub Releases',
+    packageFormat: 'NSIS .exe / .msi (v0.3 · Install / Repair / Uninstall)',
+    backendApi: 'NVML · WMI/ACPI · sysinfo · Disks & Net I/O',
+    status: 'v0.3 Cross-Platform · GitHub Releases',
     presetId: 'i7-13700k',
     icon: Monitor,
   },
@@ -33,9 +35,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-arm',
     title: 'macOS Apple Silicon',
     subtitle: 'M1 / M2 / M3 / M4 · macOS 13+',
-    packageFormat: 'Universal / arm64 .dmg (v0.3 target)',
-    backendApi: 'IOKit · IOReport · SMC (read-only)',
-    status: 'Preview in studio · Tauri build target',
+    packageFormat: 'Universal .dmg (arm64 + x86_64 · v0.3)',
+    backendApi: 'sysinfo · IOKit / SMC read-only',
+    status: 'v0.3 Cross-Platform · Universal DMG',
     presetId: 'apple-m4-pro',
     icon: Laptop,
   },
@@ -43,9 +45,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-intel',
     title: 'macOS Intel',
     subtitle: 'x86_64 MacBook & iMac · macOS 12+',
-    packageFormat: 'x64 .dmg (v0.3 target)',
-    backendApi: 'AppleSMC · IOKit · PECI read-only',
-    status: 'Preview in studio · Tauri build target',
+    packageFormat: 'Universal .dmg (x86_64 slice · v0.3)',
+    backendApi: 'sysinfo · AppleSMC / IOKit read-only',
+    status: 'v0.3 Cross-Platform · Universal DMG',
     presetId: 'mac-intel-i9',
     icon: Cpu,
   },
@@ -53,15 +55,17 @@ const PLATFORMS: PlatformCard[] = [
     id: 'linux',
     title: 'Linux (All Distros)',
     subtitle: 'Ubuntu · Fedora · Arch · SteamOS',
-    packageFormat: '.AppImage / .deb / .rpm (v0.3 target)',
-    backendApi: 'sysfs hwmon · NVML · amdgpu · smartctl',
-    status: 'Preview in studio · Tauri build target',
+    packageFormat: '.AppImage / .deb / .rpm (v0.3)',
+    backendApi: 'sysfs hwmon · NVML · /proc · sysinfo',
+    status: 'v0.3 Cross-Platform · GitHub Releases',
     presetId: 'linux-7950x',
     icon: Terminal,
   },
 ];
 
 export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
+  const [setupOpen, setSetupOpen] = useState(false);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -200,13 +204,60 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
         </div>
       </section>
 
+      {/* 2-Folder Install, Repair & Complete Uninstall */}
+      <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-3 text-[12px] text-[#475569]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-[14px] font-bold text-[#0E1D30]">Install, Update, Repair &amp; Complete Uninstall (2 Folders Only)</h3>
+            <span className="text-[11px] font-semibold text-[#1F7A4C]">Custom modern theme · Auto version-check update prompt · Zero leftovers</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSetupOpen(true)}
+            style={{ backgroundColor: 'var(--cp-accent, #1652A8)' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-white text-[12px] font-semibold hover:opacity-95 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+            Open Custom Setup &amp; Update UI
+          </button>
+        </div>
+        <p className="leading-relaxed">
+          CorePulse v0.3 strictly uses <strong>2 folders only</strong> on every operating system — one for the app binary and one for your local settings/data. Re-running Setup automatically compares versions: if the installer is newer it asks <strong>“Should CorePulse update?”</strong> (preserving your settings), same version offers <strong>Repair / Reinstall</strong> or <strong>Uninstall</strong>, and older installers warn before downgrading. Uninstalling always asks whether to <strong>Remove Everything</strong> (both folders, shortcuts, and registry keys) or keep your settings.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
+            <div className="font-bold text-[#0E1D30]">Windows (NSIS + PowerShell)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. %LOCALAPPDATA%\CorePulse</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. %LOCALAPPDATA%\io.github.kartiikstar.corepulse</div>
+            <div className="text-[11px] text-[#64748B] pt-1">
+              Helper: <span className="font-mono">scripts/CorePulse-Repair-Uninstall.ps1</span>
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
+            <div className="font-bold text-[#0E1D30]">macOS (Universal DMG)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /Applications/CorePulse.app</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/Library/Application Support/io.github.kartiikstar.corepulse</div>
+            <div className="text-[11px] text-[#64748B] pt-1">
+              Helper: <span className="font-mono">src-tauri/scripts/uninstall-macos.sh</span>
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
+            <div className="font-bold text-[#0E1D30]">Linux (.deb / .rpm / .AppImage)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /usr/bin/CorePulse (or AppImage path)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/.local/share/io.github.kartiikstar.corepulse</div>
+            <div className="text-[11px] text-[#64748B] pt-1">
+              Helper: <span className="font-mono">src-tauri/scripts/uninstall-linux.sh</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Honest Architecture Note */}
       <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-2 text-[12px] text-[#475569]">
-        <h3 className="text-[13.5px] font-bold text-[#0E1D30]">Recommended v0.3 Native Stack (Tauri 2 + Rust)</h3>
+        <h3 className="text-[13.5px] font-bold text-[#0E1D30]">v0.3 Native Desktop Architecture (Tauri 2 + Rust)</h3>
         <p className="leading-relaxed">
-          Your previous <strong>v0.2</strong> app is Windows-only (.NET Framework 4.7.2 WPF). To ship real native builds for{' '}
-          <strong>Windows 10/11, macOS Apple Silicon, macOS Intel, and Linux</strong> from one repo, v0.3 uses{' '}
-          <strong>Tauri 2 + Rust</strong> for native sensor reading, full benchmarking, and system tray support while reusing this exact React UI — built automatically via a 4-OS GitHub Actions matrix.
+          CorePulse v0.3 replaces the Windows-only v0.2 WPF app with a native <strong>Tauri 2 + Rust</strong> desktop engine covering{' '}
+          <strong>Windows 10/11, macOS Universal (Apple Silicon &amp; Intel), and Linux</strong>. It reads real CPU, memory, storage volumes, disk/network I/O, running processes, uptime, GPU (NVML), and battery sensors with zero simulated fallbacks in the desktop app, plus native Always-on-Top window control.
         </p>
       </section>
 
@@ -244,6 +295,8 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
           Star on GitHub
         </a>
       </section>
+
+      <InstallerStudioModal open={setupOpen} onClose={() => setSetupOpen(false)} />
     </div>
   );
 }

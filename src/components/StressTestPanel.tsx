@@ -61,10 +61,14 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
     const tier = STRESS_TIERS[tierId];
     const pMeta = PROFILE_META[profile];
     const snap = snapRef.current;
+    const isNative = Boolean(snap.isNative);
+    const hasCpuTemp = !isNative || snap.cpuTempAvailable !== false;
+    const hasCpuPower = !isNative || snap.cpuPowerAvailable !== false;
+    const hasFanRpm = !isNative || snap.fanRpmAvailable !== false;
     const primaryGpu = snap.gpus.find((g) => g.isDiscrete) ?? snap.gpus[0] ?? null;
 
-    const startTemp = snap.cpuPackageTempC;
-    const baseSysPower = snap.cpuPowerW + (primaryGpu?.powerW ?? 0) + 32;
+    const startTemp = hasCpuTemp ? snap.cpuPackageTempC : 0;
+    const baseSysPower = hasCpuPower ? snap.cpuPowerW + (primaryGpu?.powerW ?? 0) + (isNative ? 0 : 32) : 0;
     const targetTemp = Math.min(snap.tjMaxC + 2, startTemp + tier.tempDeltaC + pMeta.tempBoost);
     const targetPower = Math.round(baseSysPower * tier.powerMultiplier * pMeta.powerScale);
     const baseClock = snap.cpuClockGhz;
@@ -75,15 +79,15 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
     let totalErrors = 0;
     let mbVerified = 0;
     let tickSeed = 1;
-    const historyTemps: number[] = [startTemp];
-    const historyPowers: number[] = [baseSysPower];
+    const historyTemps: number[] = hasCpuTemp ? [startTemp] : [];
+    const historyPowers: number[] = hasCpuPower ? [baseSysPower] : [];
 
-    setTemps([startTemp]);
-    setPowers([baseSysPower]);
+    setTemps(historyTemps);
+    setPowers(historyPowers);
     setCurrentTempC(startTemp);
     setCurrentPowerW(baseSysPower);
     setCurrentClockGhz(baseClock);
-    setCurrentFanRpm(snap.fanRpm);
+    setCurrentFanRpm(hasFanRpm ? snap.fanRpm : 0);
     setThrottledTicks(0);
     setErrorCount(0);
     setRamMbVerified(0);
@@ -91,13 +95,14 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
     const timer = window.setInterval(() => {
       elapsed += 0.5;
       tickSeed += 1;
-      const ratio = 1 - Math.exp(-elapsed / (tierId === 'budget' ? 9 : tierId === 'mid' ? 7 : 5));
-      const wobble = Math.sin(elapsed * 1.4) * 1.2 + Math.cos(elapsed * 0.7) * 0.6;
-      const nextTemp = Math.round(startTemp + (targetTemp - startTemp) * ratio + wobble);
-      const nextPower = Math.round(baseSysPower + (targetPower - baseSysPower) * ratio + Math.sin(elapsed * 2.1) * 11);
+      const live = snapRef.current;
+      const liveHasTemp = !isNative || live.cpuTempAvailable !== false;
+      const liveHasPower = !isNative || live.cpuPowerAvailable !== false;
+      const liveHasFan = !isNative || live.fanRpmAvailable !== false;
+      const liveGpu = live.gpus.find((g) => g.isDiscrete) ?? live.gpus[0] ?? null;
 
       // Genuine compute / RAM checksum pass
-      if (profile === 'ram-checksum' || realBrowserLoad) {
+      if (profile === 'ram-checksum' || realBrowserLoad || isNative) {
         if (profile === 'ram-checksum') {
           const check = verifyRamChecksumBlock(65536, tickSeed);
           totalErrors += check.errors;
@@ -114,32 +119,49 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
         }
       }
 
-      const isThrottling = nextTemp >= snapRef.current.tjMaxC - 5;
+      const ratio = 1 - Math.exp(-elapsed / (tierId === 'budget' ? 9 : tierId === 'mid' ? 7 : 5));
+      const wobble = Math.sin(elapsed * 1.4) * 1.2 + Math.cos(elapsed * 0.7) * 0.6;
+      const nextTemp = isNative
+        ? liveHasTemp ? live.cpuPackageTempC : 0
+        : Math.round(startTemp + (targetTemp - startTemp) * ratio + wobble);
+      const nextPower = isNative
+        ? liveHasPower ? Math.round(live.cpuPowerW + (liveGpu?.powerW ?? 0)) : 0
+        : Math.round(baseSysPower + (targetPower - baseSysPower) * ratio + Math.sin(elapsed * 2.1) * 11);
+
+      const isThrottling = liveHasTemp && nextTemp >= live.tjMaxC - 5;
       if (isThrottling) {
         throttleCount += 1;
         setThrottledTicks(throttleCount);
       }
-      const nextClock = Number((isThrottling ? baseClock - 0.35 - Math.min(0.6, (nextTemp - (snapRef.current.tjMaxC - 5)) * 0.08) : baseClock - (nextTemp > 76 ? 0.1 : 0)).toFixed(2));
-      const nextFan = Math.min(2850, Math.round(620 + ((nextTemp - 30) / 65) * 2150));
+      const nextClock = isNative
+        ? live.cpuClockGhz
+        : Number((isThrottling ? baseClock - 0.35 - Math.min(0.6, (nextTemp - (live.tjMaxC - 5)) * 0.08) : baseClock - (nextTemp > 76 ? 0.1 : 0)).toFixed(2));
+      const nextFan = isNative
+        ? liveHasFan ? live.fanRpm : 0
+        : Math.min(2850, Math.round(620 + ((nextTemp - 30) / 65) * 2150));
 
-      peakTemp = Math.max(peakTemp, nextTemp);
-      historyTemps.push(nextTemp);
-      historyPowers.push(nextPower);
+      if (liveHasTemp) {
+        peakTemp = Math.max(peakTemp, nextTemp);
+        historyTemps.push(nextTemp);
+        setTemps([...historyTemps]);
+      }
+      if (liveHasPower) {
+        historyPowers.push(nextPower);
+        setPowers([...historyPowers]);
+      }
 
-      setTemps([...historyTemps]);
-      setPowers([...historyPowers]);
       setCurrentTempC(nextTemp);
       setCurrentPowerW(nextPower);
-      setCurrentClockGhz(Math.max(1.2, nextClock));
-      setCurrentFanRpm(Math.max(500, nextFan));
+      setCurrentClockGhz(nextClock > 0 ? nextClock : 0);
+      setCurrentFanRpm(nextFan > 0 ? nextFan : 0);
       setElapsedSec(Number(elapsed.toFixed(1)));
 
-      if (nextTemp >= safetyCutoffC) {
+      if (liveHasTemp && nextTemp >= safetyCutoffC) {
         window.clearInterval(timer);
         setIsRunning(false);
         const result = evaluateStressVerdict({
           peakTempC: peakTemp,
-          tjMaxC: snapRef.current.tjMaxC,
+          tjMaxC: live.tjMaxC,
           safetyCutoffC,
           throttledTicks: throttleCount,
           hitSafetyCutoff: true,
@@ -155,7 +177,7 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
         setIsRunning(false);
         const result = evaluateStressVerdict({
           peakTempC: peakTemp,
-          tjMaxC: snapRef.current.tjMaxC,
+          tjMaxC: live.tjMaxC,
           safetyCutoffC,
           throttledTicks: throttleCount,
           hitSafetyCutoff: false,
@@ -383,23 +405,29 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-4 py-3">
           <div className="text-[11px] font-semibold text-[#64748B]">Temp / Cutoff</div>
           <div className="text-[20px] font-bold font-mono tabular-nums text-[#B45309]">
-            {formatTemperature(currentTempC, settings.tempUnit)}
+            {snapshot.isNative && snapshot.cpuTempAvailable === false
+              ? '—'
+              : formatTemperature(currentTempC, settings.tempUnit)}
           </div>
           <div className="text-[10.5px] font-mono text-[#64748B]">
-            Limit {formatTemperature(safetyCutoffC, settings.tempUnit)}
+            {snapshot.isNative && snapshot.cpuTempAvailable === false
+              ? 'OS Read-Only'
+              : `Limit ${formatTemperature(safetyCutoffC, settings.tempUnit)}`}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-4 py-3">
           <div className="text-[11px] font-semibold text-[#64748B]">System Power</div>
           <div className="text-[20px] font-bold font-mono tabular-nums text-[#0E1D30]">
-            {currentPowerW} W
+            {snapshot.isNative && snapshot.cpuPowerAvailable === false ? '—' : `${currentPowerW} W`}
           </div>
-          <div className="text-[10.5px] font-mono text-[#64748B]">Live draw curve</div>
+          <div className="text-[10.5px] font-mono text-[#64748B]">
+            {snapshot.isNative && snapshot.cpuPowerAvailable === false ? 'OS Read-Only' : 'Live draw curve'}
+          </div>
         </div>
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-4 py-3">
           <div className="text-[11px] font-semibold text-[#64748B]">Clock / Throttle</div>
           <div className="text-[20px] font-bold font-mono tabular-nums text-[#0E1D30]">
-            {currentClockGhz.toFixed(2)} GHz
+            {currentClockGhz > 0 ? `${currentClockGhz.toFixed(2)} GHz` : '—'}
           </div>
           <div className="text-[10.5px] font-mono text-[#64748B]">
             {throttledTicks} throttle event{throttledTicks === 1 ? '' : 's'}
@@ -408,7 +436,7 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-4 py-3">
           <div className="text-[11px] font-semibold text-[#64748B]">Fan Ramp</div>
           <div className="text-[20px] font-bold font-mono tabular-nums text-[#1652A8]">
-            {currentFanRpm} RPM
+            {snapshot.isNative && snapshot.fanRpmAvailable === false ? '—' : `${currentFanRpm} RPM`}
           </div>
           <div className="text-[10.5px] font-mono text-[#64748B]">
             {elapsedSec.toFixed(1)}s / {durationSec}s

@@ -196,31 +196,44 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
   };
 
   const osdEngine: OsdEngineMode = settings.osdEngine ?? 'builtin-safe';
-  const cpuVisual = getThermalVisual(snapshot.cpuPackageTempC, snapshot.tjMaxC);
-  const gpuVisual = primaryGpu ? getThermalVisual(primaryGpu.tempC, 95) : null;
+  const isNative = Boolean(snapshot.isNative);
+  const cpuTempMissing = isNative && snapshot.cpuTempAvailable === false;
+  const cpuPowerMissing = isNative && snapshot.cpuPowerAvailable === false;
+  const gpuTempMissing = isNative && snapshot.gpuTempAvailable === false;
+  const storageTempMissing = isNative && snapshot.storageTempAvailable === false;
+  const fanRpmMissing = isNative && snapshot.fanRpmAvailable === false;
+
+  const cpuVisual = getThermalVisual(cpuTempMissing ? 45 : snapshot.cpuPackageTempC, snapshot.tjMaxC);
+  const gpuVisual = primaryGpu ? getThermalVisual(gpuTempMissing ? 45 : primaryGpu.tempC, 95) : null;
 
   const cpuColor = settings.overlayAutoColor ? cpuVisual.overlayColor : settings.overlayTextColor;
   const gpuColor = settings.overlayAutoColor && gpuVisual ? gpuVisual.overlayColor : settings.overlayTextColor;
 
-  // Rich derived reviewer & overclocker telemetry (consistent with active snapshot)
-  const tjDeltaC = Math.max(0, snapshot.tjMaxC - snapshot.cpuPackageTempC);
-  const isThrottling = snapshot.cpuPackageTempC >= snapshot.tjMaxC - 5;
-  const effClockGhz = Number(Math.max(0.8, snapshot.cpuClockGhz - (100 - snapshot.cpuLoadPct) * 0.008).toFixed(2));
-  const cpuVoltageV = Number(
-    (snapshot.platform === 'macos-arm' ? 0.80 + (snapshot.cpuLoadPct / 100) * 0.30 : 0.94 + (snapshot.cpuLoadPct / 100) * 0.36).toFixed(3),
-  );
-  const gpuHotspotC = primaryGpu ? Math.min(108, primaryGpu.tempC + Math.round(9 + (primaryGpu.loadPct / 100) * 6)) : null;
-  const gpuMemTempC = primaryGpu ? Math.min(104, primaryGpu.tempC + Math.round(13 + (primaryGpu.loadPct / 100) * 8)) : null;
-  const gpuMemClockMhz = primaryGpu ? (primaryGpu.isDiscrete ? 10502 : 2400) : null;
-  const gpuVoltageMv = primaryGpu ? Math.round(780 + (primaryGpu.loadPct / 100) * 295) : null;
-  const vrmTempC = Math.round(38 + (snapshot.cpuPowerW / Math.max(65, snapshot.cpuTdpW)) * 22);
-  const totalSystemPowerW = Math.round(snapshot.cpuPowerW + (primaryGpu?.powerW ?? 0) + 36);
-  const ramSpeedStr = snapshot.platform === 'macos-arm' ? 'LPDDR5X 7467' : snapshot.presetId === 'legacy-dual' ? 'DDR3-1600' : 'DDR5-6000';
-  const ramLatencyNs = snapshot.platform === 'macos-arm' ? 54 : snapshot.presetId === 'legacy-dual' ? 68 : 61;
-  const pcieLinkStr = snapshot.platform === 'macos-arm' ? 'Unified Fabric' : primaryGpu?.isDiscrete ? 'PCIe 4.0 ×16' : 'iGPU Bus';
+  // Honest readings in native mode; derived estimates only in browser demo mode
+  const tjDeltaC = cpuTempMissing ? null : Math.max(0, snapshot.tjMaxC - snapshot.cpuPackageTempC);
+  const isThrottling = cpuTempMissing ? null : snapshot.cpuPackageTempC >= snapshot.tjMaxC - 5;
+  const effClockGhz = isNative ? null : Number(Math.max(0.8, snapshot.cpuClockGhz - (100 - snapshot.cpuLoadPct) * 0.008).toFixed(2));
+  const cpuVoltageV = isNative
+    ? null
+    : Number(
+        (snapshot.platform === 'macos-arm' ? 0.80 + (snapshot.cpuLoadPct / 100) * 0.30 : 0.94 + (snapshot.cpuLoadPct / 100) * 0.36).toFixed(3),
+      );
+  const gpuHotspotC = !isNative && primaryGpu ? Math.min(108, primaryGpu.tempC + Math.round(9 + (primaryGpu.loadPct / 100) * 6)) : null;
+  const gpuMemTempC = !isNative && primaryGpu ? Math.min(104, primaryGpu.tempC + Math.round(13 + (primaryGpu.loadPct / 100) * 8)) : null;
+  const gpuMemClockMhz = !isNative && primaryGpu ? (primaryGpu.isDiscrete ? 10502 : 2400) : null;
+  const gpuVoltageMv = !isNative && primaryGpu ? Math.round(780 + (primaryGpu.loadPct / 100) * 295) : null;
+  const vrmTempC = isNative ? null : Math.round(38 + (snapshot.cpuPowerW / Math.max(65, snapshot.cpuTdpW)) * 22);
+  const totalSystemPowerW = cpuPowerMissing ? null : Math.round(snapshot.cpuPowerW + (primaryGpu?.powerW ?? 0) + (isNative ? 0 : 36));
+  const ramSpeedStr = isNative ? '—' : snapshot.platform === 'macos-arm' ? 'LPDDR5X 7467' : snapshot.presetId === 'legacy-dual' ? 'DDR3-1600' : 'DDR5-6000';
+  const ramLatencyNs = isNative ? null : snapshot.platform === 'macos-arm' ? 54 : snapshot.presetId === 'legacy-dual' ? 68 : 61;
+  const pcieLinkStr = isNative ? '—' : snapshot.platform === 'macos-arm' ? 'Unified Fabric' : primaryGpu?.isDiscrete ? 'PCIe 4.0 ×16' : 'iGPU Bus';
   const renderApiStr = snapshot.platform === 'macos-arm' || snapshot.platform === 'macos-intel' ? 'Metal 3' : snapshot.platform === 'linux' ? 'Vulkan' : 'DX12';
-  const diskReadMbs = Math.round(42 + (snapshot.cpuLoadPct * 3.8));
-  const netPingMs = Math.round(14 + Math.abs(Math.sin(snapshot.timestamp / 1400)) * 7);
+  const diskReadMbs = isNative
+    ? snapshot.diskReadMbs !== undefined
+      ? Number(snapshot.diskReadMbs.toFixed(1))
+      : null
+    : Math.round(42 + snapshot.cpuLoadPct * 3.8);
+  const netPingMs = isNative ? null : Math.round(14 + Math.abs(Math.sin(snapshot.timestamp / 1400)) * 7);
   const fpsLow01 = snapshot.fpsLow1 !== null ? Math.max(12, Math.round(snapshot.fpsLow1 * 0.82)) : null;
   const frameTimeMaxMs = snapshot.frameTimeMs !== null ? Number((snapshot.frameTimeMs * 1.62).toFixed(1)) : null;
   const bottleneckPct = primaryGpu ? Math.max(0, snapshot.cpuLoadPct - primaryGpu.loadPct) : snapshot.cpuLoadPct;
@@ -277,41 +290,41 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
   // Flat structured entries for Pro Grid Deck & Ticker
   const gridSections: Array<{ heading: string; color: string; rows: Array<[string, string]> }> = [];
   const cpuRows: Array<[string, string]> = [];
-  if (items.cpuTemp) cpuRows.push(['PKG', formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)]);
-  if (items.cpuTjDelta) cpuRows.push(['TjΔ', `${tjDeltaC}°`]);
+  if (items.cpuTemp) cpuRows.push(['PKG', cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)]);
+  if (items.cpuTjDelta) cpuRows.push(['TjΔ', tjDeltaC !== null ? `${tjDeltaC}°` : '—']);
   if (items.cpuUsage) cpuRows.push(['LOAD', `${snapshot.cpuLoadPct}%`]);
   if (items.cpuClock) cpuRows.push(['CLK', `${snapshot.cpuClockGhz.toFixed(1)}G`]);
-  if (items.cpuEffectiveClock) cpuRows.push(['EFF', `${effClockGhz}G`]);
-  if (items.cpuPower) cpuRows.push(['PWR', `${snapshot.cpuPowerW}W`]);
-  if (items.cpuVoltage) cpuRows.push(['VCOR', `${cpuVoltageV}V`]);
-  if (items.cpuThrottle) cpuRows.push(['THRT', isThrottling ? 'YES' : 'NO']);
+  if (items.cpuEffectiveClock) cpuRows.push(['EFF', effClockGhz !== null ? `${effClockGhz}G` : '—']);
+  if (items.cpuPower) cpuRows.push(['PWR', cpuPowerMissing ? '—' : `${snapshot.cpuPowerW}W`]);
+  if (items.cpuVoltage) cpuRows.push(['VCOR', cpuVoltageV !== null ? `${cpuVoltageV}V` : '—']);
+  if (items.cpuThrottle) cpuRows.push(['THRT', isThrottling === null ? '—' : isThrottling ? 'YES' : 'NO']);
   if (cpuRows.length > 0) gridSections.push({ heading: 'CPU', color: cpuColor, rows: cpuRows });
 
   const gpuRows: Array<[string, string]> = [];
   if (primaryGpu) {
-    if (items.gpuTemp) gpuRows.push(['TEMP', formatTemperature(primaryGpu.tempC, settings.tempUnit)]);
+    if (items.gpuTemp) gpuRows.push(['TEMP', gpuTempMissing ? '—' : formatTemperature(primaryGpu.tempC, settings.tempUnit)]);
     if (items.gpuHotspot && gpuHotspotC !== null) gpuRows.push(['HOT', formatTemperature(gpuHotspotC, settings.tempUnit)]);
     if (items.gpuMemTemp && gpuMemTempC !== null) gpuRows.push(['VJNC', formatTemperature(gpuMemTempC, settings.tempUnit)]);
     if (items.gpuUsage) gpuRows.push(['LOAD', `${primaryGpu.loadPct}%`]);
-    if (items.gpuClock) gpuRows.push(['CORE', `${primaryGpu.clockMhz}`]);
+    if (items.gpuClock) gpuRows.push(['CORE', primaryGpu.clockMhz > 0 ? `${primaryGpu.clockMhz}` : '—']);
     if (items.gpuMemClock && gpuMemClockMhz !== null) gpuRows.push(['MEM', `${gpuMemClockMhz}`]);
-    if (items.gpuPower) gpuRows.push(['PWR', `${primaryGpu.powerW}W`]);
+    if (items.gpuPower) gpuRows.push(['PWR', primaryGpu.powerW > 0 ? `${primaryGpu.powerW}W` : '—']);
     if (items.gpuVoltage && gpuVoltageMv !== null) gpuRows.push(['mV', `${gpuVoltageMv}`]);
-    if (items.gpuVram) gpuRows.push(['VRAM', `${primaryGpu.vramUsedGb.toFixed(1)}G`]);
+    if (items.gpuVram) gpuRows.push(['VRAM', primaryGpu.vramTotalGb > 0 ? `${primaryGpu.vramUsedGb.toFixed(1)}G` : '—']);
   }
   if (gpuRows.length > 0) gridSections.push({ heading: primaryGpu?.isDiscrete ? 'GPU' : 'iGPU', color: gpuColor, rows: gpuRows });
 
   const sysRows: Array<[string, string]> = [];
   if (items.ram) sysRows.push(['RAM', `${snapshot.memory.usedGb.toFixed(0)}/${snapshot.memory.totalGb}G`]);
-  if (items.ramSpeed) sysRows.push(['SPD', ramSpeedStr]);
-  if (items.ramLatency) sysRows.push(['LAT', `${ramLatencyNs}ns`]);
-  if (items.pcieLink) sysRows.push(['BUS', pcieLinkStr]);
-  if (items.totalPower) sysRows.push(['SYSW', `${totalSystemPowerW}W`]);
-  if (items.fanRpm) sysRows.push(['FAN', `${snapshot.fanRpm}`]);
-  if (items.vrmTemp) sysRows.push(['VRM', formatTemperature(vrmTempC, settings.tempUnit)]);
-  if (items.storageTemp) sysRows.push(['SSD', formatTemperature(snapshot.storageTempC, settings.tempUnit)]);
-  if (items.diskIo) sysRows.push(['IO', `${diskReadMbs}MB/s`]);
-  if (items.netPing) sysRows.push(['PING', `${netPingMs}ms`]);
+  if (items.ramSpeed && ramSpeedStr !== '—') sysRows.push(['SPD', ramSpeedStr]);
+  if (items.ramLatency && ramLatencyNs !== null) sysRows.push(['LAT', `${ramLatencyNs}ns`]);
+  if (items.pcieLink && pcieLinkStr !== '—') sysRows.push(['BUS', pcieLinkStr]);
+  if (items.totalPower) sysRows.push(['SYSW', totalSystemPowerW !== null ? `${totalSystemPowerW}W` : '—']);
+  if (items.fanRpm) sysRows.push(['FAN', fanRpmMissing ? '—' : `${snapshot.fanRpm}`]);
+  if (items.vrmTemp && vrmTempC !== null) sysRows.push(['VRM', formatTemperature(vrmTempC, settings.tempUnit)]);
+  if (items.storageTemp) sysRows.push(['SSD', storageTempMissing ? '—' : formatTemperature(snapshot.storageTempC, settings.tempUnit)]);
+  if (items.diskIo) sysRows.push(['IO', diskReadMbs !== null ? `${diskReadMbs}MB/s` : '—']);
+  if (items.netPing && netPingMs !== null) sysRows.push(['PING', `${netPingMs}ms`]);
   if (items.bottleneck) sysRows.push(['LIM', bottleneckLabel]);
   if (items.renderApi) sysRows.push(['API', renderApiStr]);
   if (items.battery && snapshot.battery.present) sysRows.push(['BAT', `${snapshot.battery.percent}%`]);
@@ -718,24 +731,24 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
               <div className="flex items-center justify-between gap-3">
                 <span style={{ color: theme.labelColor }}>CPU</span>
                 <span className="font-bold whitespace-nowrap" style={{ color: cpuColor }}>
-                  {formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)} {snapshot.cpuLoadPct}%
+                  {cpuTempMissing ? '—' : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)} {snapshot.cpuLoadPct}%
                 </span>
               </div>
               {primaryGpu && (
                 <div className="flex items-center justify-between gap-3">
                   <span style={{ color: theme.labelColor }}>GPU</span>
                   <span className="font-bold whitespace-nowrap" style={{ color: gpuColor }}>
-                    {formatTemperature(primaryGpu.tempC, settings.tempUnit)} {primaryGpu.loadPct}%
+                    {gpuTempMissing ? '—' : formatTemperature(primaryGpu.tempC, settings.tempUnit)} {primaryGpu.loadPct}%
                   </span>
                 </div>
               )}
               {items.totalPower && (
                 <div className="flex items-center justify-between gap-3">
                   <span style={{ color: theme.labelColor }}>PWR</span>
-                  <span className="font-bold text-amber-300">{totalSystemPowerW}W</span>
+                  <span className="font-bold text-amber-300">{totalSystemPowerW !== null ? `${totalSystemPowerW}W` : '—'}</span>
                 </div>
               )}
-              {items.netPing && (
+              {items.netPing && netPingMs !== null && (
                 <div className="flex items-center justify-between gap-3">
                   <span style={{ color: theme.labelColor }}>PING</span>
                   <span className="font-bold text-sky-300">{netPingMs}ms</span>
@@ -764,7 +777,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
             </div>
           ) : (
             <div className={`space-y-1 leading-snug min-w-[260px] ${fontClass}`}>
-              {settings.overlayLayout === 'graph' && sparkPath && (
+              {settings.overlayLayout === 'graph' && sparkPath && !cpuTempMissing && (
                 <div className="pb-1.5 border-b border-white/10">
                   <div className="flex items-center justify-between text-[10px] mb-1" style={{ color: theme.labelColor }}>
                     <span>CPU Temp Trend</span>

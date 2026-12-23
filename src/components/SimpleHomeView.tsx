@@ -34,6 +34,8 @@ export function SimpleHomeView({
   const gpuVis = primaryGpu ? getThermalVisual(primaryGpu.tempC, 95) : null;
 
   const padClass = settings.cardDensity === 'compact' ? 'p-3.5' : 'p-4';
+  const cpuTempMissing = snapshot.isNative === true && snapshot.cpuTempAvailable === false;
+  const gpuTempMissing = snapshot.isNative === true && snapshot.gpuTempAvailable === false;
 
   return (
     <div className="space-y-3.5">
@@ -46,7 +48,7 @@ export function SimpleHomeView({
             ) : (
               <Thermometer className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />
             )}
-            <span>System Health Check</span>
+            <span>{snapshot.isNative ? 'Live PC Health Check' : 'System Health Check'}</span>
           </div>
           <h2 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#0E1D30] leading-tight">
             {verdict.headline}
@@ -81,33 +83,39 @@ export function SimpleHomeView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className={`bg-white rounded-2xl border border-[#DCE3EC] ${padClass}`}>
           <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B7F]">
-            <span>CPU Temp</span>
-            <span style={{ color: cpuVis.textColor }}>{cpuVis.label}</span>
+            <span>{cpuTempMissing ? 'CPU Load' : 'CPU Temp'}</span>
+            <span style={{ color: cpuTempMissing ? '#0B3F7A' : cpuVis.textColor }}>
+              {cpuTempMissing ? `${snapshot.cpuClockGhz.toFixed(1)} GHz` : cpuVis.label}
+            </span>
           </div>
           <div
             className="mt-2 text-[32px] leading-none font-bold font-mono tabular-nums tracking-tight"
-            style={{ color: cpuVis.textColor }}
+            style={{ color: cpuTempMissing ? '#0E1D30' : cpuVis.textColor }}
           >
-            {formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
+            {cpuTempMissing ? `${snapshot.cpuLoadPct}%` : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
           </div>
           <div className="mt-2 text-[12px] text-[#64748B] truncate">
-            {snapshot.cpuLoadPct}% busy · {snapshot.cpuShortName}
+            {cpuTempMissing ? snapshot.cpuShortName : `${snapshot.cpuLoadPct}% busy · ${snapshot.cpuShortName}`}
           </div>
         </div>
 
         <div className={`bg-white rounded-2xl border border-[#DCE3EC] ${padClass}`}>
           <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B7F]">
-            <span>{snapshot.isUnifiedMemory ? 'Graphics' : 'GPU Temp'}</span>
-            {gpuVis && <span style={{ color: gpuVis.textColor }}>{gpuVis.label}</span>}
+            <span>{snapshot.isUnifiedMemory ? 'Graphics' : gpuTempMissing ? 'GPU Adapter' : 'GPU Temp'}</span>
+            {gpuVis && !gpuTempMissing && <span style={{ color: gpuVis.textColor }}>{gpuVis.label}</span>}
           </div>
           <div
             className="mt-2 text-[32px] leading-none font-bold font-mono tabular-nums tracking-tight"
-            style={{ color: gpuVis?.textColor ?? '#0E1D30' }}
+            style={{ color: gpuTempMissing ? '#0E1D30' : gpuVis?.textColor ?? '#0E1D30' }}
           >
-            {primaryGpu ? formatTemperature(primaryGpu.tempC, settings.tempUnit) : '--'}
+            {primaryGpu && !gpuTempMissing ? formatTemperature(primaryGpu.tempC, settings.tempUnit) : '--'}
           </div>
           <div className="mt-2 text-[12px] text-[#64748B] truncate">
-            {primaryGpu ? `${primaryGpu.loadPct}% busy · ${primaryGpu.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', '')}` : 'No dedicated GPU'}
+            {primaryGpu
+              ? gpuTempMissing
+                ? primaryGpu.name
+                : `${primaryGpu.loadPct}% busy · ${primaryGpu.name.replace('NVIDIA GeForce ', '').replace('AMD Radeon ', '')}`
+              : 'No dedicated GPU'}
           </div>
         </div>
 
@@ -129,14 +137,32 @@ export function SimpleHomeView({
 
         <div className={`bg-white rounded-2xl border border-[#DCE3EC] ${padClass}`}>
           <div className="flex items-center justify-between text-[12px] font-semibold text-[#5B6B7F]">
-            <span>Cooling &amp; SSD</span>
-            <span className="text-[#1F7A4C]">{snapshot.storageTempC >= 60 ? 'Warm' : 'Good'}</span>
+            <span>{snapshot.isNative && !snapshot.storageTempAvailable ? 'Battery / Power' : 'Cooling & SSD'}</span>
+            <span className="text-[#1F7A4C]">
+              {snapshot.isNative && !snapshot.storageTempAvailable
+                ? snapshot.battery.present
+                  ? `${snapshot.battery.percent}%`
+                  : 'AC Mains'
+                : snapshot.storageTempC >= 60
+                  ? 'Warm'
+                  : 'Good'}
+            </span>
           </div>
           <div className="mt-2 text-[32px] leading-none font-bold font-mono tabular-nums tracking-tight text-[#0E1D30]">
-            {formatTemperature(snapshot.storageTempC, settings.tempUnit)}
+            {snapshot.isNative && !snapshot.storageTempAvailable
+              ? snapshot.battery.present
+                ? `${snapshot.battery.percent}%`
+                : 'AC'
+              : formatTemperature(snapshot.storageTempC, settings.tempUnit)}
           </div>
           <div className="mt-2 text-[12px] text-[#64748B] font-mono tabular-nums truncate">
-            Fan {snapshot.fanRpm} RPM{snapshot.battery.present ? ` · ${snapshot.battery.percent}% bat` : ''}
+            {snapshot.isNative && !snapshot.storageTempAvailable
+              ? snapshot.battery.present
+                ? snapshot.battery.charging
+                  ? 'Charging on AC'
+                  : 'On Battery Power'
+                : 'Desktop Power Supply'
+              : `Fan ${snapshot.fanRpm} RPM${snapshot.battery.present ? ` · ${snapshot.battery.percent}% bat` : ''}`}
           </div>
         </div>
       </div>
@@ -148,6 +174,9 @@ export function SimpleHomeView({
         tjMaxC={snapshot.tjMaxC}
         alertTempC={settings.alertTempC}
         hasGpu={primaryGpu !== null}
+        hasCpuTemp={!cpuTempMissing}
+        hasCpuPower={!(snapshot.isNative === true && snapshot.cpuPowerAvailable === false)}
+        hasGpuTemp={!gpuTempMissing}
         onExportCsv={onExportCsv}
       />
 

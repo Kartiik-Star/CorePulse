@@ -14,6 +14,7 @@ import type {
   WorkloadMode,
 } from '../types';
 import { FAN_CURVE_PRESETS, interpolateFanPwm } from './benchmark';
+import { DEFAULT_CHRISTMAS_CONFIG, sanitizeChristmasConfig } from './seasonalTheme';
 
 export const DEFAULT_OVERLAY_ITEMS: Record<OverlayItemKey, boolean> = {
   cpuTemp: true,
@@ -89,6 +90,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fanCurve: FAN_CURVE_PRESETS.balanced,
   presetId: 'i7-13700k',
   workload: 'productivity',
+  christmas: { ...DEFAULT_CHRISTMAS_CONFIG },
 };
 
 export const SETTINGS_STORAGE_KEY = 'corepulse.settings.v2';
@@ -1085,6 +1087,7 @@ export function loadSettings(): AppSettings {
       },
       fanCurve: Array.isArray(parsed.fanCurve) && parsed.fanCurve.length >= 2 ? parsed.fanCurve : DEFAULT_SETTINGS.fanCurve,
       overlayOpacity: typeof parsed.overlayOpacity === 'number' ? clamp(parsed.overlayOpacity, 15, 100) : DEFAULT_SETTINGS.overlayOpacity,
+      christmas: sanitizeChristmasConfig(parsed.christmas),
     };
   } catch {
     return DEFAULT_SETTINGS;

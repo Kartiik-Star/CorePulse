@@ -1,10 +1,12 @@
-import { RotateCcw } from 'lucide-react';
-import type { AccentThemeId, AppSettings, GpuDisplayMode } from '../types';
+import { RotateCcw, Snowflake } from 'lucide-react';
+import type { AccentThemeId, AppSettings, ChristmasConfig, GpuDisplayMode, LightsStyle, SeasonalTint, SnowFlakeSize, SnowFlakeStyle } from '../types';
 import { ACCENT_THEMES } from '../utils/benchSuite';
+import { DEFAULT_CHRISTMAS_CONFIG } from '../utils/seasonalTheme';
 import { COLOR_SWATCHES } from '../utils/telemetry';
 
 interface SettingsViewProps {
   settings: AppSettings;
+  isNativeDesktop?: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onResetDefaults: () => void;
 }
@@ -18,7 +20,10 @@ const GPU_OPTIONS: Array<{ value: GpuDisplayMode; label: string }> = [
 
 const ACCENT_LIST: AccentThemeId[] = ['blue', 'emerald', 'indigo', 'amber', 'crimson'];
 
-export function SettingsView({ settings, onUpdateSettings, onResetDefaults }: SettingsViewProps) {
+export function SettingsView({ settings, isNativeDesktop = false, onUpdateSettings, onResetDefaults }: SettingsViewProps) {
+  const xmas = settings.christmas ?? DEFAULT_CHRISTMAS_CONFIG;
+  const updateXmas = (patch: Partial<ChristmasConfig>) =>
+    onUpdateSettings({ christmas: { ...xmas, ...patch } });
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -259,12 +264,225 @@ export function SettingsView({ settings, onUpdateSettings, onResetDefaults }: Se
             checked={settings.minimizeToTray}
             onChange={(v) => onUpdateSettings({ minimizeToTray: v })}
           />
-          <ToggleRow
-            label="Simulate Non-Admin Mode"
-            description="Preview the elevation banner and restricted sensors"
-            checked={settings.simulateNonAdmin}
-            onChange={(v) => onUpdateSettings({ simulateNonAdmin: v })}
-          />
+          {!isNativeDesktop && (
+            <ToggleRow
+              label="Simulate Non-Admin Mode"
+              description="Preview the elevation banner and restricted sensors"
+              checked={settings.simulateNonAdmin}
+              onChange={(v) => onUpdateSettings({ simulateNonAdmin: v })}
+            />
+          )}
+        </div>
+
+        {/* Editable Christmas & Snow Seasonal Theme */}
+        <div className="sm:col-span-2 bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#EBF3FD] text-[#1652A8] flex items-center justify-center shrink-0">
+                <Snowflake className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="text-[13px] font-bold text-[#0E1D30]">Christmas &amp; Winter Snow (Editable)</h3>
+                <p className="text-[11px] text-slate-500">
+                  Customize falling snow, flake style, string lights, seasonal tint, and your greeting — auto-on in December.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateXmas({ ...DEFAULT_CHRISTMAS_CONFIG, enabled: true })}
+                className="px-2.5 py-1.5 rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] text-[11px] font-semibold text-[#0E1D30] hover:bg-[#EEF2F6] cursor-pointer whitespace-nowrap"
+              >
+                Reset Holiday
+              </button>
+              <ToggleRow
+                label="Festive Mode"
+                description=""
+                checked={xmas.enabled}
+                onChange={(v) => updateXmas({ enabled: v })}
+              />
+            </div>
+          </div>
+
+          {xmas.enabled && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[#EEF2F6]">
+              <div className="space-y-3.5">
+                <ToggleRow
+                  label="Falling Snow"
+                  description="Smooth falling snow with crisp light & dark contrast"
+                  checked={xmas.snowEnabled}
+                  onChange={(v) => updateXmas({ snowEnabled: v })}
+                />
+
+                <div className={`space-y-3.5 transition-opacity ${xmas.snowEnabled ? 'opacity-100' : 'opacity-45 pointer-events-none'}`}>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <label htmlFor="snow-intensity" className="font-semibold text-[#0E1D30]">Snowfall Density</label>
+                      <span className="font-mono tabular-nums text-[#0B3F7A] font-semibold">{xmas.snowIntensity} flakes</span>
+                    </div>
+                    <input
+                      id="snow-intensity"
+                      type="range"
+                      min={10}
+                      max={120}
+                      disabled={!xmas.snowEnabled}
+                      value={xmas.snowIntensity}
+                      onChange={(e) => updateXmas({ snowIntensity: Number(e.target.value) })}
+                      className="w-full core-slider"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <label htmlFor="snow-speed" className="font-semibold text-[#0E1D30]">Fall Speed</label>
+                      <span className="font-mono tabular-nums text-[#0B3F7A] font-semibold">{xmas.snowSpeed.toFixed(1)}×</span>
+                    </div>
+                    <input
+                      id="snow-speed"
+                      type="range"
+                      min={0.3}
+                      max={2.5}
+                      step={0.1}
+                      disabled={!xmas.snowEnabled}
+                      value={xmas.snowSpeed}
+                      onChange={(e) => updateXmas({ snowSpeed: Number(e.target.value) })}
+                      className="w-full core-slider"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <label htmlFor="snow-drift" className="font-semibold text-[#0E1D30]">Wind Drift</label>
+                      <span className="font-mono tabular-nums text-[#0B3F7A] font-semibold">{xmas.snowDrift}%</span>
+                    </div>
+                    <input
+                      id="snow-drift"
+                      type="range"
+                      min={0}
+                      max={100}
+                      disabled={!xmas.snowEnabled}
+                      value={xmas.snowDrift}
+                      onChange={(e) => updateXmas({ snowDrift: Number(e.target.value) })}
+                      className="w-full core-slider"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3.5">
+                <div className={`space-y-3.5 transition-opacity ${xmas.snowEnabled ? 'opacity-100' : 'opacity-45 pointer-events-none'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#0E1D30]">Flake Style</span>
+                    <div className="inline-flex p-0.5 rounded-lg bg-[#EEF2F6]" role="group" aria-label="Snow flake style">
+                      {(['flakes', 'dots', 'mixed'] as SnowFlakeStyle[]).map((style) => (
+                        <button
+                          key={style}
+                          type="button"
+                          disabled={!xmas.snowEnabled}
+                          onClick={() => updateXmas({ snowStyle: style })}
+                          className={`px-3 py-1 rounded-md text-[11.5px] font-semibold capitalize cursor-pointer ${
+                            xmas.snowStyle === style ? 'bg-[#0E1D30] text-white' : 'text-slate-600 hover:text-[#0E1D30]'
+                          }`}
+                        >
+                          {style}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#0E1D30]">Flake Size</span>
+                    <div className="inline-flex p-0.5 rounded-lg bg-[#EEF2F6]" role="group" aria-label="Snow flake size">
+                      {(['small', 'medium', 'large'] as SnowFlakeSize[]).map((size) => (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={!xmas.snowEnabled}
+                          onClick={() => updateXmas({ snowSize: size })}
+                          className={`px-3 py-1 rounded-md text-[11.5px] font-semibold capitalize cursor-pointer ${
+                            xmas.snowSize === size ? 'bg-[#0E1D30] text-white' : 'text-slate-600 hover:text-[#0E1D30]'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <ToggleRow
+                  label="String Lights"
+                  description="Twinkling fairy lights hanging along the top edge"
+                  checked={xmas.lightsEnabled}
+                  onChange={(v) => updateXmas({ lightsEnabled: v })}
+                />
+
+                <div className={`flex flex-wrap items-center justify-between gap-2 transition-opacity ${xmas.lightsEnabled ? 'opacity-100' : 'opacity-45 pointer-events-none'}`}>
+                  <span className="text-xs font-semibold text-[#0E1D30]">Lights Palette</span>
+                  <div className="inline-flex p-0.5 rounded-lg bg-[#EEF2F6]" role="group" aria-label="Christmas lights palette">
+                    {(['classic', 'warm', 'icy'] as LightsStyle[]).map((style) => (
+                      <button
+                        key={style}
+                        type="button"
+                        disabled={!xmas.lightsEnabled}
+                        onClick={() => updateXmas({ lightsStyle: style })}
+                        className={`px-3 py-1 rounded-md text-[11.5px] font-semibold capitalize cursor-pointer ${
+                          xmas.lightsStyle === style ? 'bg-[#0E1D30] text-white' : 'text-slate-600 hover:text-[#0E1D30]'
+                        }`}
+                      >
+                        {style}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#0E1D30]">Backdrop Tint</span>
+                  <div className="inline-flex p-0.5 rounded-lg bg-[#EEF2F6]" role="group" aria-label="Seasonal backdrop tint">
+                    {(['none', 'winter', 'festive'] as SeasonalTint[]).map((tint) => (
+                      <button
+                        key={tint}
+                        type="button"
+                        onClick={() => updateXmas({ paletteTint: tint })}
+                        className={`px-3 py-1 rounded-md text-[11.5px] font-semibold capitalize cursor-pointer ${
+                          xmas.paletteTint === tint ? 'bg-[#0E1D30] text-white' : 'text-slate-600 hover:text-[#0E1D30]'
+                        }`}
+                      >
+                        {tint}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="xmas-greeting" className="text-xs font-semibold text-[#0E1D30]">
+                      Holiday Greeting Text
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={xmas.greetingEnabled}
+                        onChange={(e) => updateXmas({ greetingEnabled: e.target.checked })}
+                        className="accent-[#0E1D30]"
+                      />
+                      Show
+                    </label>
+                  </div>
+                  <input
+                    id="xmas-greeting"
+                    type="text"
+                    maxLength={48}
+                    value={xmas.greetingText}
+                    onChange={(e) => updateXmas({ greetingText: e.target.value })}
+                    placeholder="Merry Christmas!"
+                    className="w-full rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#0E1D30] outline-none focus:border-[#1652A8]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Overlay Appearance */}

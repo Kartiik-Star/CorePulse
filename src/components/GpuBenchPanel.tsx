@@ -31,8 +31,10 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
 
+  const isNative = Boolean(snapshot.isNative);
   const [resolution, setResolution] = useState<GpuResolutionId>('1080p');
   const [sourceMode, setSourceMode] = useState<'browser-3d' | 'simulated-preset'>('browser-3d');
+  const effectiveSource: 'browser-3d' | 'simulated-preset' = isNative ? 'browser-3d' : sourceMode;
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [liveFps, setLiveFps] = useState(0);
@@ -240,7 +242,7 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
         const primaryGpu = snapshot.gpus.find((g) => g.isDiscrete) ?? snapshot.gpus[0];
 
         const record: GpuScoreRecord =
-          sourceMode === 'simulated-preset'
+          effectiveSource === 'simulated-preset'
             ? {
                 id: `gpu-${Date.now()}`,
                 label: primaryGpu ? `${primaryGpu.name} (Est.)` : gpuRef.label,
@@ -256,7 +258,7 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
               }
             : {
                 id: `gpu-${Date.now()}`,
-                label: `This Browser GPU (${resolution})`,
+                label: isNative && primaryGpu ? `${primaryGpu.name} (${resolution})` : `This Browser GPU (${resolution})`,
                 resolution,
                 score: rawScore,
                 avgFps: Number(avgRealFps.toFixed(1)),
@@ -318,28 +320,30 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
             ))}
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="GPU benchmark mode">
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setSourceMode('browser-3d')}
-              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
-                sourceMode === 'browser-3d' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
-              }`}
-            >
-              Test My GPU
-            </button>
-            <button
-              type="button"
-              disabled={running}
-              onClick={() => setSourceMode('simulated-preset')}
-              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
-                sourceMode === 'simulated-preset' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
-              }`}
-            >
-              Estimate Selected GPU
-            </button>
-          </div>
+          {!isNative && (
+            <div className="inline-flex p-0.5 rounded-lg bg-[#E9EEF5]" role="group" aria-label="GPU benchmark mode">
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setSourceMode('browser-3d')}
+                className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                  sourceMode === 'browser-3d' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
+                }`}
+              >
+                Test My GPU
+              </button>
+              <button
+                type="button"
+                disabled={running}
+                onClick={() => setSourceMode('simulated-preset')}
+                className={`px-3 py-1.5 rounded-md text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                  sourceMode === 'simulated-preset' ? 'bg-white text-[#0E1D30] shadow-xs' : 'text-[#5B6B7F]'
+                }`}
+              >
+                Estimate Selected GPU
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -473,7 +477,9 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
           </div>
 
           <p className="text-[10.5px] text-[#64748B] pt-2 border-t border-[#EEF2F6]">
-            “Test My GPU” renders real 3D perspective geometry &amp; particles in your browser; “Estimate Selected GPU” shows reference estimates for the chosen hardware rig.
+            {isNative
+              ? 'Renders real 3D perspective geometry & shaded particles directly on your GPU.'
+              : '“Test My GPU” renders real 3D perspective geometry & particles in your browser; “Estimate Selected GPU” shows reference estimates for the chosen hardware rig.'}
           </p>
         </div>
       </div>
