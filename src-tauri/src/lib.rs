@@ -161,6 +161,7 @@ struct MonitorState {
 }
 
 fn hidden_cmd(program: &str) -> Command {
+    #[allow(unused_mut)]
     let mut cmd = Command::new(program);
     #[cfg(target_os = "windows")]
     cmd.creation_flags(0x08000000);
@@ -1138,7 +1139,7 @@ fn get_install_info() -> NativeInstallInfo {
 
     NativeInstallInfo {
         current_version: env!("CARGO_PKG_VERSION").to_string(),
-        platform: detect_platform().to_string(),
+        platform: detected_platform().to_string(),
         app_folder: app_folder_str,
         app_size_label: format_bytes_label(app_bytes, app_exists),
         data_folder: data_folder_str,
