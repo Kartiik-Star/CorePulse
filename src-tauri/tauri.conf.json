@@ -15,10 +15,13 @@
       {
         "label": "main",
         "title": "StatDeck v0.3 — Hardware Monitor",
-        "width": 1280,
-        "height": 840,
-        "minWidth": 960,
-        "minHeight": 640,
+        "width": 1160,
+        "height": 700,
+        "minWidth": 820,
+        "minHeight": 560,
+        "center": true,
+        "visible": true,
+        "focus": true,
         "resizable": true
       }
     ],
@@ -40,6 +43,10 @@
       "icons/icon.ico"
     ],
     "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "perMachine",
         "languages": ["English"],

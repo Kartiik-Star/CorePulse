@@ -1,30 +1,31 @@
 ; StatDeck v0.3.0 — Custom 2-Folder Install, Update, Repair & Complete Uninstall Hooks
 ; -------------------------------------------------------------------------------------
-; Used by StatDeck-Multi.exe (NSIS setup installer).
+; Used by StatDeck-Multi.exe & StatDeck_0.3.0_x64-setup.exe (NSIS perMachine).
 ; Strictly manages ONLY 2 folders on Windows:
-;   1. Program folder:  $INSTDIR  (C:\Program Files\StatDeck in perMachine mode)
+;   1. Program folder:  $INSTDIR  (C:\Program Files\StatDeck)
 ;   2. App data folder: $LOCALAPPDATA\io.github.kartiikstar.statdeck
 ;
 ; Version-aware behavior when re-running StatDeck-Multi.exe:
-;   - Newer installer than installed  -> Prompts "Update StatDeck now?" (keeps settings & skins)
-;   - Same version already installed  -> Prompts "Repair / Reinstall" vs "Uninstall"
-;   - Older installer than installed  -> Warns before downgrading a newer version
+;   - Fresh install     -> Standard wizard into Program Files + AppData
+;   - Older installed   -> Prompts "Update StatDeck now?" (keeps settings & skins)
+;   - Same installed    -> Prompts Repair / Reinstall (keeps settings) vs Uninstall
+;   - Newer installed   -> Warns before downgrading (defaults to NO = safe)
 ;
-; Complete Uninstall behavior:
-;   - YES    -> Wipe EVERYTHING (both folders, legacy %APPDATA%, shortcuts & HKLM/HKCU registry keys)
-;   - NO     -> Delete app files only (keep saved settings, skins & data in Folder 2)
-;   - CANCEL -> Abort uninstall
+; Uninstall behavior:
+;   - YES    -> Complete delete (both folders, legacy %APPDATA%, shortcuts & HKLM/HKCU keys)
+;   - NO     -> App files only (keeps saved settings, skins & data in Folder 2)
+;   - CANCEL -> Stop uninstall
+;   - Silent (/S) -> Deletes app files only unless /DELETEAPPDATA is also passed
 
 !include "LogicLib.nsh"
+!include "x64.nsh"
+!include "FileFunc.nsh"
 
 !define STATDECK_TARGET_VERSION "0.3.0"
 !define STATDECK_REG_KEY "Software\io.github.kartiikstar.statdeck"
 
 ; Inline numeric major.minor.patch compare without external plugin dependency.
-; Sets $R9 to:
-;   "1"  -> installer (NEW_VER) is NEWER than installed (OLD_VER) => Update StatDeck
-;   "0"  -> same version                                          => Repair / Uninstall
-;   "-1" -> installer (NEW_VER) is OLDER than installed (OLD_VER) => Downgrade warning
+; Sets $R9 to: "1" (NEW > OLD), "0" (equal), or "-1" (NEW < OLD).
 !macro STATDECK_COMPARE_VERSIONS NEW_VER OLD_VER
   Push $R0
   Push $R1
@@ -41,7 +42,6 @@
 
   StrCpy $R7 0
   ${Do}
-    ; Extract part from $R0 into $R2
     StrCpy $R2 $R0
     StrCpy $R3 0
     ${Do}
@@ -63,7 +63,6 @@
       StrCpy $R2 "0"
     ${EndIf}
 
-    ; Extract part from $R1 into $R5
     StrCpy $R5 $R1
     StrCpy $R3 0
     ${Do}
@@ -111,19 +110,43 @@
   Pop $R0
 !macroend
 
-!macro NSIS_HOOK_PREINSTALL
-  ; Close any running StatDeck instance before installing, updating, or repairing.
+!macro STATDECK_KILL_RUNNING
+  ; Close running StatDeck processes cleanly without errors on fresh install.
+  nsExec::ExecToStack 'taskkill /F /IM "statdeck.exe" /T'
+  Pop $0
+  Pop $1
   nsExec::ExecToStack 'taskkill /F /IM "StatDeck.exe" /T'
   Pop $0
   Pop $1
+!macroend
 
-  ; Detect installed version across HKLM (Program Files) and HKCU (legacy per-user).
+!macro STATDECK_READ_INSTALLED_VERSION
+  StrCpy $R8 ""
+
+  ; Check 64-bit HKLM hive first (where perMachine 64-bit Tauri writes Uninstall info).
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
   ReadRegStr $R8 HKLM "${STATDECK_REG_KEY}" "InstallVersion"
   ${If} $R8 == ""
     ReadRegStr $R8 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StatDeck" "DisplayVersion"
   ${EndIf}
   ${If} $R8 == ""
     ReadRegStr $R8 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.kartiikstar.statdeck" "DisplayVersion"
+  ${EndIf}
+
+  ; Fallback to 32-bit HKLM view (WOW6432Node) in case an older installer wrote there.
+  ${If} $R8 == ""
+    SetRegView 32
+    ReadRegStr $R8 HKLM "${STATDECK_REG_KEY}" "InstallVersion"
+    ${If} $R8 == ""
+      ReadRegStr $R8 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\StatDeck" "DisplayVersion"
+    ${EndIf}
+  ${EndIf}
+
+  ; Fallback to HKCU (legacy per-user installs).
+  ${If} ${RunningX64}
+    SetRegView 64
   ${EndIf}
   ${If} $R8 == ""
     ReadRegStr $R8 HKCU "${STATDECK_REG_KEY}" "InstallVersion"
@@ -134,14 +157,23 @@
   ${If} $R8 == ""
     ReadRegStr $R8 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.kartiikstar.statdeck" "DisplayVersion"
   ${EndIf}
+!macroend
 
-  ${If} ${FileExists} "$INSTDIR\StatDeck.exe"
+!macro NSIS_HOOK_PREINSTALL
+  ; Only check for update/repair/downgrade if an existing binary is present.
+  ${If} ${FileExists} "$INSTDIR\statdeck.exe"
+  ${OrIf} ${FileExists} "$INSTDIR\StatDeck.exe"
+    !insertmacro STATDECK_KILL_RUNNING
+    !insertmacro STATDECK_READ_INSTALLED_VERSION
+
     ${If} $R8 != ""
       !insertmacro STATDECK_COMPARE_VERSIONS "${STATDECK_TARGET_VERSION}" "$R8"
     ${Else}
       StrCpy $R8 "older"
       StrCpy $R9 "1"
     ${EndIf}
+
+    IfSilent _sd_preinstall_done
 
     ${If} $R9 == "1"
       MessageBox MB_YESNO|MB_ICONINFORMATION \
@@ -163,7 +195,7 @@
         Abort
     ${Else}
       MessageBox MB_YESNOCANCEL|MB_ICONQUESTION \
-        "StatDeck v${STATDECK_TARGET_VERSION} is already installed in:$\n$INSTDIR$\n$\n• Click YES to Repair / Reinstall (keeps saved settings & skins)$\n• Click NO to Uninstall StatDeck now$\n• Click CANCEL to exit" \
+        "StatDeck v${STATDECK_TARGET_VERSION} is already installed in:$\n$INSTDIR$\n$\nClick YES to Repair / Reinstall (keeps saved settings & skins)$\nClick NO to Uninstall StatDeck now$\nClick CANCEL to exit" \
         /SD IDYES IDYES _sd_repair IDNO _sd_launch_uninst
       Abort
 
@@ -182,34 +214,54 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; Record installed version & exact 2-folder paths in HKLM (and HKCU for fast lookup).
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
   WriteRegStr HKLM "${STATDECK_REG_KEY}" "InstallVersion" "${STATDECK_TARGET_VERSION}"
   WriteRegStr HKLM "${STATDECK_REG_KEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "${STATDECK_REG_KEY}" "DataDir" "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
   WriteRegStr HKCU "${STATDECK_REG_KEY}" "InstallVersion" "${STATDECK_TARGET_VERSION}"
   WriteRegStr HKCU "${STATDECK_REG_KEY}" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${STATDECK_REG_KEY}" "DataDir" "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
-  DetailPrint "StatDeck v${STATDECK_TARGET_VERSION} ready. Strictly 2 folders used:"
+  DetailPrint "StatDeck v${STATDECK_TARGET_VERSION} installed. Strictly 2 folders used:"
   DetailPrint "  1. $INSTDIR"
   DetailPrint "  2. $LOCALAPPDATA\io.github.kartiikstar.statdeck"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
-  nsExec::ExecToStack 'taskkill /F /IM "StatDeck.exe" /T'
-  Pop $0
-  Pop $1
+  !insertmacro STATDECK_KILL_RUNNING
+
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
+
+  ; Default: keep saved settings unless user explicitly chooses Complete Uninstall or /DELETEAPPDATA.
+  WriteRegStr HKCU "Software\StatDeckUninstall" "WipeAll" "0"
+
+  ; Check /DELETEAPPDATA flag for silent/scripted uninstalls.
+  ${GetOptions} $CMDLINE "/DELETEAPPDATA" $R0
+  ${IfNot} ${Errors}
+    WriteRegStr HKCU "Software\StatDeckUninstall" "WipeAll" "1"
+    StrCpy $DeleteAppDataCheckboxState 1
+    Goto _sd_pre_done
+  ${EndIf}
+
+  ; If silent without /DELETEAPPDATA, skip blocking dialog and keep user data safe.
+  IfSilent _sd_pre_done
 
   MessageBox MB_YESNOCANCEL|MB_ICONQUESTION \
-    "Remove ALL StatDeck files, settings, skins, and cached data?$\n$\nFolders to be managed:$\n1. $INSTDIR$\n2. $LOCALAPPDATA\io.github.kartiikstar.statdeck$\n$\n• Click YES to delete EVERYTHING (complete uninstall, zero leftovers)$\n• Click NO to delete app files only (keep saved settings & skins)$\n• Click CANCEL to stop uninstall" \
+    "Choose how to uninstall StatDeck:$\n$\nFolder 1 (App): $INSTDIR$\nFolder 2 (Settings & Skins): $LOCALAPPDATA\io.github.kartiikstar.statdeck$\n$\nClick YES to DELETE EVERYTHING (both folders, zero leftovers)$\nClick NO to delete app files ONLY (keep saved settings & skins)$\nClick CANCEL to stop uninstall" \
     /SD IDNO IDYES _sd_wipe_all IDNO _sd_keep_data
   Abort
 
   _sd_wipe_all:
     WriteRegStr HKCU "Software\StatDeckUninstall" "WipeAll" "1"
+    StrCpy $DeleteAppDataCheckboxState 1
     Goto _sd_pre_done
 
   _sd_keep_data:
     WriteRegStr HKCU "Software\StatDeckUninstall" "WipeAll" "0"
+    StrCpy $DeleteAppDataCheckboxState 0
 
   _sd_pre_done:
 !macroend
@@ -218,42 +270,43 @@
   ReadRegStr $0 HKCU "Software\StatDeckUninstall" "WipeAll"
   DeleteRegKey HKCU "Software\StatDeckUninstall"
 
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
+
+  ; Always clean auto-start entries and shortcuts (both all-users and current-user).
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
+  Delete "$DESKTOP\StatDeck.lnk"
+  Delete "$SMPROGRAMS\StatDeck.lnk"
+  RMDir /r "$SMPROGRAMS\StatDeck"
+
+  SetShellVarContext current
+  Delete "$DESKTOP\StatDeck.lnk"
+  Delete "$SMPROGRAMS\StatDeck.lnk"
+  RMDir /r "$SMPROGRAMS\StatDeck"
+  SetShellVarContext all
+
   ${If} $0 == "1"
-    ; Remove Folder 2: AppData (settings, skins, WebView2 cache)
+    ; Complete delete: wipe Folder 2 (AppData), legacy %APPDATA%, and all registry keys (64-bit & 32-bit).
     RMDir /r "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
     RMDir /r "$APPDATA\io.github.kartiikstar.statdeck"
 
-    ; Remove auto-start entries, shortcuts, and all StatDeck registry keys
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
-    DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
     DeleteRegKey HKLM "${STATDECK_REG_KEY}"
     DeleteRegKey HKCU "${STATDECK_REG_KEY}"
     DeleteRegKey HKLM "Software\StatDeck"
     DeleteRegKey HKCU "Software\StatDeck"
-    Delete "$DESKTOP\StatDeck.lnk"
-    Delete "$SMPROGRAMS\StatDeck.lnk"
-    RMDir /r "$SMPROGRAMS\StatDeck"
-    SetShellVarContext all
-    Delete "$DESKTOP\StatDeck.lnk"
-    Delete "$SMPROGRAMS\StatDeck.lnk"
-    RMDir /r "$SMPROGRAMS\StatDeck"
-    SetShellVarContext current
+    SetRegView 32
+    DeleteRegKey HKLM "${STATDECK_REG_KEY}"
+    DeleteRegKey HKLM "Software\StatDeck"
+    ${If} ${RunningX64}
+      SetRegView 64
+    ${EndIf}
 
-    ; Remove Folder 1 completely (Program Files or legacy LOCALAPPDATA folder)
     RMDir /r "$INSTDIR"
-    DetailPrint "Complete uninstall finished — both StatDeck folders and all traces removed."
+    DetailPrint "Complete uninstall finished — both StatDeck folders and all registry traces removed."
   ${Else}
-    ; Remove app files, shortcuts, and empty app folder; keep user settings & skins in AppData intact.
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
-    DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "StatDeck"
-    Delete "$DESKTOP\StatDeck.lnk"
-    Delete "$SMPROGRAMS\StatDeck.lnk"
-    RMDir /r "$SMPROGRAMS\StatDeck"
-    SetShellVarContext all
-    Delete "$DESKTOP\StatDeck.lnk"
-    Delete "$SMPROGRAMS\StatDeck.lnk"
-    RMDir /r "$SMPROGRAMS\StatDeck"
-    SetShellVarContext current
+    ; App-only delete: remove empty app folder if nothing left, keep Folder 2 settings & skins intact.
     RMDir "$INSTDIR"
   ${EndIf}
 !macroend

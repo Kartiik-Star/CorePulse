@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.prep.outputs.tag_name }}
+      release_id: ${{ steps.prep.outputs.release_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,6 +42,16 @@ jobs:
               --title "StatDeck $TAG — Cross-Platform Release (Win · Mac · Linux)" \
               --notes-file .github/RELEASE_NOTES.md
           fi
+          REL_ID=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)
+          if [ -z "$REL_ID" ]; then
+            REL_ID=$(gh api "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          fi
+          if [ -z "$REL_ID" ]; then
+            echo "::error::Failed to resolve GitHub release ID for tag $TAG"
+            exit 1
+          fi
+          echo "release_id=$REL_ID" >> "$GITHUB_OUTPUT"
+          echo "Prepared release $TAG (id=$REL_ID)"
 
   release-desktop:
     needs: create-release
@@ -54,7 +65,7 @@ jobs:
             rust_target: "x86_64-pc-windows-msvc"
             args: ""
             cache_key: "windows-x64"
-          - platform: "macos-latest"
+          - platform: "macos-15"
             rust_target: "aarch64-apple-darwin"
             args: "--target aarch64-apple-darwin"
             cache_key: "macos-arm64"
@@ -68,6 +79,7 @@ jobs:
             cache_key: "linux-x64"
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -104,7 +116,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CI: "true"
         with:
-          tagName: ${{ needs.create-release.outputs.tag_name }}
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           releaseDraft: true
           args: ${{ matrix.args }}
 
@@ -117,16 +129,25 @@ jobs:
           $setup = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" -File | Select-Object -First 1
           if (-not $setup) { throw "Could not find built NSIS setup.exe in src-tauri/target/release/bundle/nsis" }
           Copy-Item -Path $setup.FullName -Destination "StatDeck-Multi.exe" -Force
-          gh release upload "${{ needs.create-release.outputs.tag_name }}" "StatDeck-Multi.exe" --repo "${{ github.repository }}" --clobber
-          gh release upload "${{ needs.create-release.outputs.tag_name }}" "scripts/StatDeck-Repair-Uninstall.ps1" --repo "${{ github.repository }}" --clobber
+          for ($i = 1; $i -le 3; $i++) {
+            gh release upload "${{ needs.create-release.outputs.tag_name }}" "StatDeck-Multi.exe" "scripts/StatDeck-Repair-Uninstall.ps1" --repo "${{ github.repository }}" --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Write-Warning "Upload attempt $i failed, retrying in 5s..."
+            Start-Sleep -Seconds 5
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload StatDeck-Multi.exe after 3 attempts" }
 
       - name: Upload macOS cleanup helper
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-15'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x src-tauri/scripts/uninstall-macos.sh
-          gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-macos.sh --repo "${{ github.repository }}" --clobber
+          for i in 1 2 3; do
+            gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-macos.sh --repo "${{ github.repository }}" --clobber && exit 0
+            sleep 5
+          done
+          exit 1
 
       - name: Upload Linux cleanup helper
         if: matrix.platform == 'ubuntu-22.04'
@@ -134,5 +155,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x src-tauri/scripts/uninstall-linux.sh
-          gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-linux.sh --repo "${{ github.repository }}" --clobber
-
+          for i in 1 2 3; do
+            gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-linux.sh --repo "${{ github.repository }}" --clobber && exit 0
+            sleep 5
+          done
+          exit 1

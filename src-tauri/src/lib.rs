@@ -1,6 +1,7 @@
 use serde::Serialize;
-use std::process::Command;
-use std::sync::Mutex;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::{Components, Disks, Networks, ProcessesToUpdate, System};
 
@@ -147,6 +148,7 @@ struct MonitorState {
     static_details: StaticOsDetails,
     last_poll: Instant,
     last_nvidia_check: Option<Instant>,
+    nvidia_available: Option<bool>,
     cached_nvidia: Vec<NativeGpuReading>,
     last_battery_check: Option<Instant>,
     cached_battery: NativeBatteryReading,
@@ -166,6 +168,93 @@ fn hidden_cmd(program: &str) -> Command {
     #[cfg(target_os = "windows")]
     cmd.creation_flags(0x08000000);
     cmd
+}
+
+/// Runs a subprocess with a strict wall-clock timeout and stdout drain thread
+/// so a stalled WMI/PowerShell/driver call can NEVER freeze StatDeck.
+fn run_cmd_with_timeout(program: &str, args: &[&str], timeout: Duration) -> Option<Vec<u8>> {
+    let mut cmd = hidden_cmd(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+
+    let mut child = cmd.spawn().ok()?;
+    let stdout = child.stdout.take();
+    let reader = stdout.map(|mut out| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = out.read_to_end(&mut buf);
+            buf
+        })
+    });
+
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st),
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(_) => break None,
+        }
+    };
+
+    let bytes = reader
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+
+    let st = status?;
+    if st.success() {
+        Some(bytes)
+    } else {
+        None
+    }
+}
+
+fn default_data_dir() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var("LOCALAPPDATA")
+            .ok()
+            .map(|v| std::path::PathBuf::from(v).join("io.github.kartiikstar.statdeck"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var("HOME").ok().map(|v| {
+            std::path::PathBuf::from(v)
+                .join("Library")
+                .join("Application Support")
+                .join("io.github.kartiikstar.statdeck")
+        })
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var("XDG_DATA_HOME")
+            .ok()
+            .or_else(|| std::env::var("HOME").ok().map(|h| format!("{}/.local/share", h)))
+            .map(|v| std::path::PathBuf::from(v).join("io.github.kartiikstar.statdeck"))
+    }
+}
+
+fn log_startup_error(msg: &str) {
+    if let Some(dir) = default_data_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("startup.log");
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            use std::io::Write;
+            let ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let _ = writeln!(f, "[{}] {}", ts, msg);
+        }
+    }
 }
 
 fn detected_platform() -> &'static str {
@@ -229,20 +318,15 @@ fn is_discrete_gpu_name(name: &str) -> bool {
         || lower.contains("arc ")
 }
 
-fn query_nvidia_smi() -> Vec<NativeGpuReading> {
-    let Ok(output) = hidden_cmd("nvidia-smi")
-        .args([
-            "--query-gpu=name,temperature.gpu,utilization.gpu,clocks.current.graphics,power.draw,memory.used,memory.total",
-            "--format=csv,noheader,nounits",
-        ])
-        .output()
-    else {
-        return Vec::new();
+fn query_nvidia_smi() -> (bool, Vec<NativeGpuReading>) {
+    let args = [
+        "--query-gpu=name,temperature.gpu,utilization.gpu,clocks.current.graphics,power.draw,memory.used,memory.total",
+        "--format=csv,noheader,nounits",
+    ];
+    let Some(stdout) = run_cmd_with_timeout("nvidia-smi", &args, Duration::from_secs(3)) else {
+        return (false, Vec::new());
     };
-    if !output.status.success() {
-        return Vec::new();
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
+    let text = String::from_utf8_lossy(&stdout);
     let mut gpus = Vec::new();
     for (idx, line) in text.lines().enumerate() {
         let parts: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
@@ -271,7 +355,8 @@ fn query_nvidia_smi() -> Vec<NativeGpuReading> {
             vram_total_gb,
         });
     }
-    gpus
+    let found = !gpus.is_empty();
+    (found, gpus)
 }
 
 /// Optional read-only OS thermal zone / drive temperature fallback (never invents data).
@@ -287,11 +372,12 @@ $rel = Get-PhysicalDisk | Select-Object -First 1 | Get-StorageReliabilityCounter
 if ($rel -and $rel.Temperature -gt 0 -and $rel.Temperature -lt 110) { $diskC = [string]$rel.Temperature }
 "$cpuC,$diskC"
 "#;
-        if let Ok(out) = hidden_cmd("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .output()
-        {
-            let txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if let Some(stdout) = run_cmd_with_timeout(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", script],
+            Duration::from_secs(5),
+        ) {
+            let txt = String::from_utf8_lossy(&stdout).trim().to_string();
             if let Some((cpu_s, disk_s)) = txt.split_once(',') {
                 let cpu_c = cpu_s
                     .trim()
@@ -355,16 +441,14 @@ $cpuMhz = if ($cpu.CurrentClockSpeed) { [double]$cpu.CurrentClockSpeed } elseif 
         fallback_cpu_ghz: 0.0,
     };
 
-    let Ok(output) = hidden_cmd("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", ps_script])
-        .output()
-    else {
+    let Some(stdout) = run_cmd_with_timeout(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-Command", ps_script],
+        Duration::from_secs(6),
+    ) else {
         return details;
     };
-    if !output.status.success() {
-        return details;
-    }
-    let Ok(val) = serde_json::from_slice::<Value>(&output.stdout) else {
+    let Ok(val) = serde_json::from_slice::<Value>(&stdout) else {
         return details;
     };
     if let Some(arr) = val.get("Gpus").and_then(|v| v.as_array()) {
@@ -581,11 +665,12 @@ fn query_battery_state() -> NativeBatteryReading {
 $b = Get-CimInstance Win32_Battery | Select-Object -First 1 EstimatedChargeRemaining,BatteryStatus
 if ($b) { "$($b.EstimatedChargeRemaining),$($b.BatteryStatus)" }
 "#;
-        if let Ok(out) = hidden_cmd("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .output()
-        {
-            let txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if let Some(stdout) = run_cmd_with_timeout(
+            "powershell",
+            &["-NoProfile", "-NonInteractive", "-Command", script],
+            Duration::from_secs(4),
+        ) {
+            let txt = String::from_utf8_lossy(&stdout).trim().to_string();
             if let Some((pct_s, st_s)) = txt.split_once(',') {
                 if let Ok(pct) = pct_s.trim().parse::<u32>() {
                     let st = st_s.trim().parse::<u32>().unwrap_or(1);
@@ -705,36 +790,44 @@ fn find_component_temps(components: &Components) -> (Option<f64>, Option<f64>, V
     (cpu_pkg, storage, mapped)
 }
 
+fn default_static_details() -> StaticOsDetails {
+    StaticOsDetails {
+        gpu_names: Vec::new(),
+        motherboard: "System Motherboard".to_string(),
+        bios_version: "UEFI / BIOS".to_string(),
+        ram_speed_hint: "Physical System Memory".to_string(),
+        storage_summary: "Local Storage".to_string(),
+        network_summary: "System Network Interface".to_string(),
+        audio_summary: "System Audio".to_string(),
+        fallback_cpu_ghz: 0.0,
+    }
+}
+
 impl MonitorState {
+    /// Instant, zero-subprocess initialization so the window appears immediately
+    /// even on low-end dual-core PCs (e.g. Intel i3-5005U / 4 GB RAM / HDD).
     fn new() -> Self {
-        let mut sys = System::new_all();
-        sys.refresh_cpu_all();
-        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
-        sys.refresh_cpu_all();
-        sys.refresh_memory();
-        sys.refresh_processes(ProcessesToUpdate::All, true);
-        let components = Components::new_with_refreshed_list();
-        let disks = Disks::new_with_refreshed_list();
-        let networks = Networks::new_with_refreshed_list();
-        let static_details = probe_static_details();
-        let cached_nvidia = query_nvidia_smi();
-        let cached_battery = query_battery_state();
-        let (cached_acpi_cpu_temp, cached_storage_temp) = query_os_thermal_fallback();
         let now = Instant::now();
         Self {
-            sys,
-            components,
-            disks,
-            networks,
-            static_details,
+            sys: System::new(),
+            components: Components::new(),
+            disks: Disks::new(),
+            networks: Networks::new(),
+            static_details: default_static_details(),
             last_poll: now,
-            last_nvidia_check: Some(now),
-            cached_nvidia,
-            last_battery_check: Some(now),
-            cached_battery,
-            last_os_temp_check: Some(now),
-            cached_acpi_cpu_temp,
-            cached_storage_temp,
+            last_nvidia_check: None,
+            nvidia_available: None,
+            cached_nvidia: Vec::new(),
+            last_battery_check: None,
+            cached_battery: NativeBatteryReading {
+                present: false,
+                percent: 100,
+                charging: true,
+                discharge_w: 0.0,
+            },
+            last_os_temp_check: None,
+            cached_acpi_cpu_temp: None,
+            cached_storage_temp: None,
             last_proc_check: None,
             cached_top_procs: Vec::new(),
             cached_proc_count: 0,
@@ -744,8 +837,74 @@ impl MonitorState {
     }
 }
 
+/// Runs slow OS/WMI/PowerShell/NVIDIA queries safely in a background thread
+/// without holding the MonitorState lock so the UI never freezes.
+fn spawn_background_probe_loop(state: Arc<Mutex<MonitorState>>) {
+    std::thread::spawn(move || {
+        // Initial one-shot static hardware discovery (timeout-guarded)
+        let details = probe_static_details();
+        if let Ok(mut guard) = state.lock() {
+            guard.static_details = details;
+        }
+
+        let mut last_battery = Instant::now() - Duration::from_secs(60);
+        let mut last_thermal = Instant::now() - Duration::from_secs(120);
+        let mut last_nvidia = Instant::now() - Duration::from_secs(10);
+        let mut thermal_backoff = Duration::from_secs(12);
+
+        loop {
+            let check_nvidia = state
+                .lock()
+                .ok()
+                .map(|g| g.nvidia_available != Some(false))
+                .unwrap_or(false);
+
+            if check_nvidia && last_nvidia.elapsed() >= Duration::from_secs(3) {
+                let (avail, gpus) = query_nvidia_smi();
+                last_nvidia = Instant::now();
+                if let Ok(mut guard) = state.lock() {
+                    if !avail && guard.nvidia_available.is_none() {
+                        guard.nvidia_available = Some(false);
+                    } else if avail {
+                        guard.nvidia_available = Some(true);
+                        guard.cached_nvidia = gpus;
+                    }
+                    guard.last_nvidia_check = Some(last_nvidia);
+                }
+            }
+
+            if last_battery.elapsed() >= Duration::from_secs(20) {
+                let batt = query_battery_state();
+                last_battery = Instant::now();
+                if let Ok(mut guard) = state.lock() {
+                    guard.cached_battery = batt;
+                    guard.last_battery_check = Some(last_battery);
+                }
+            }
+
+            if last_thermal.elapsed() >= thermal_backoff {
+                let (acpi_c, disk_c) = query_os_thermal_fallback();
+                last_thermal = Instant::now();
+                // Back off to 60s when unavailable so low-end/HDD laptops never thrash PowerShell.
+                thermal_backoff = if acpi_c.is_none() && disk_c.is_none() {
+                    Duration::from_secs(60)
+                } else {
+                    Duration::from_secs(12)
+                };
+                if let Ok(mut guard) = state.lock() {
+                    guard.cached_acpi_cpu_temp = acpi_c;
+                    guard.cached_storage_temp = disk_c;
+                    guard.last_os_temp_check = Some(last_thermal);
+                }
+            }
+
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+}
+
 #[tauri::command]
-fn get_native_telemetry(state: tauri::State<'_, Mutex<MonitorState>>) -> Result<NativeTelemetryPayload, String> {
+fn get_native_telemetry(state: tauri::State<'_, Arc<Mutex<MonitorState>>>) -> Result<NativeTelemetryPayload, String> {
     let mut guard = state.lock().map_err(|_| "Monitor state lock failed".to_string())?;
     let elapsed_sec = guard.last_poll.elapsed().as_secs_f64().max(0.25);
     guard.last_poll = Instant::now();
@@ -771,7 +930,7 @@ fn get_native_telemetry(state: tauri::State<'_, Mutex<MonitorState>>) -> Result<
 
     if guard
         .last_proc_check
-        .map_or(true, |t| t.elapsed() >= Duration::from_secs(2))
+        .map_or(true, |t| t.elapsed() >= Duration::from_secs(3))
     {
         let proc_elapsed = guard
             .last_proc_check
@@ -813,34 +972,7 @@ fn get_native_telemetry(state: tauri::State<'_, Mutex<MonitorState>>) -> Result<
         guard.last_proc_check = Some(Instant::now());
     }
 
-    if guard
-        .last_nvidia_check
-        .map_or(true, |t| t.elapsed() >= Duration::from_secs(2))
-    {
-        guard.cached_nvidia = query_nvidia_smi();
-        guard.last_nvidia_check = Some(Instant::now());
-    }
-
-    if guard
-        .last_battery_check
-        .map_or(true, |t| t.elapsed() >= Duration::from_secs(10))
-    {
-        guard.cached_battery = query_battery_state();
-        guard.last_battery_check = Some(Instant::now());
-    }
-
     let (raw_cpu_temp, raw_storage_temp, per_core_temps) = find_component_temps(&guard.components);
-    if (raw_cpu_temp.is_none() || raw_storage_temp.is_none())
-        && guard
-            .last_os_temp_check
-            .map_or(true, |t| t.elapsed() >= Duration::from_secs(8))
-    {
-        let (acpi_c, disk_c) = query_os_thermal_fallback();
-        guard.cached_acpi_cpu_temp = acpi_c;
-        guard.cached_storage_temp = disk_c;
-        guard.last_os_temp_check = Some(Instant::now());
-    }
-
     let cpu_package_temp_c = raw_cpu_temp.or(guard.cached_acpi_cpu_temp);
     let storage_temp_c = raw_storage_temp.or(guard.cached_storage_temp);
 
@@ -976,7 +1108,7 @@ fn get_native_telemetry(state: tauri::State<'_, Mutex<MonitorState>>) -> Result<
 }
 
 #[tauri::command]
-fn get_native_specs(state: tauri::State<'_, Mutex<MonitorState>>) -> Result<NativeSystemSpecs, String> {
+fn get_native_specs(state: tauri::State<'_, Arc<Mutex<MonitorState>>>) -> Result<NativeSystemSpecs, String> {
     let guard = state.lock().map_err(|_| "Monitor state lock failed".to_string())?;
     let cpus = guard.sys.cpus();
     let cpu_name = cpus
@@ -1097,9 +1229,22 @@ fn format_bytes_label(bytes: u64, exists: bool) -> String {
 
 #[tauri::command]
 fn get_install_info() -> NativeInstallInfo {
-    let app_dir = std::env::current_exe()
+    let raw_app_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    #[cfg(target_os = "macos")]
+    let app_dir = raw_app_dir.map(|d| {
+        if d.ends_with("Contents/MacOS") {
+            d.parent()
+                .and_then(|contents| contents.parent())
+                .map(|app| app.to_path_buf())
+                .unwrap_or(d)
+        } else {
+            d
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    let app_dir = raw_app_dir;
     let app_folder_str = app_dir
         .as_ref()
         .map(|p| p.to_string_lossy().to_string())
@@ -1149,14 +1294,28 @@ fn get_install_info() -> NativeInstallInfo {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .manage(Mutex::new(MonitorState::new()))
+    std::panic::set_hook(Box::new(|info| {
+        log_startup_error(&format!("PANIC: {}", info));
+    }));
+
+    let state = Arc::new(Mutex::new(MonitorState::new()));
+    let bg_state = Arc::clone(&state);
+
+    let result = tauri::Builder::default()
+        .manage(state)
+        .setup(move |_app| {
+            spawn_background_probe_loop(bg_state);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_native_telemetry,
             get_native_specs,
             set_always_on_top,
             get_install_info
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running StatDeck");
+        .run(tauri::generate_context!());
+
+    if let Err(err) = result {
+        log_startup_error(&format!("TAURI RUN ERROR: {}", err));
+    }
 }
