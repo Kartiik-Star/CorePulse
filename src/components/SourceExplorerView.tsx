@@ -38,7 +38,7 @@ const RELEASE_VERSIONS: ReleaseMeta[] = [
     semver: '0.1.0',
     assemblyVersion: '0.1.0.0',
     note: 'Legacy · Windows x64 .NET 4.7.2 WPF',
-    zipName: 'CorePulse-v0.1-net472-wpf.zip',
+    zipName: 'StatDeck-v0.1-net472-wpf.zip',
   },
   {
     id: 'v0.2',
@@ -46,7 +46,7 @@ const RELEASE_VERSIONS: ReleaseMeta[] = [
     semver: '0.2.0',
     assemblyVersion: '0.2.0.0',
     note: 'Windows Release · x64 .NET 4.7.2 WPF',
-    zipName: 'CorePulse-v0.2-net472-wpf.zip',
+    zipName: 'StatDeck-v0.2-net472-wpf.zip',
   },
   {
     id: 'v0.3',
@@ -54,7 +54,7 @@ const RELEASE_VERSIONS: ReleaseMeta[] = [
     semver: '0.3.0',
     assemblyVersion: '0.3.0.0',
     note: 'Win 11 · macOS (ARM/Intel) · Linux (Tauri 2)',
-    zipName: 'CorePulse-v0.3-CrossPlatform.zip',
+    zipName: 'StatDeck-v0.3-CrossPlatform.zip',
   },
 ];
 
@@ -126,24 +126,24 @@ function applyVersionToCsharpFile(file: CSharpProjectFile, meta: ReleaseMeta): C
   if (file.binaryUrl || !file.content) return file;
 
   let content = file.content;
-  if (file.path === 'CorePulse.csproj') {
+  if (file.path === 'StatDeck.csproj') {
     content = content.replace(/<Version>[^<]+<\/Version>/, `<Version>${meta.semver}</Version>`);
   } else if (file.path === 'app.manifest') {
     content = content.replace(
-      /<assemblyIdentity version="[^"]+" name="CorePulse\.app" \/>/,
-      `<assemblyIdentity version="${meta.assemblyVersion}" name="CorePulse.app" />`,
+      /<assemblyIdentity version="[^"]+" name="StatDeck\.app" \/>/,
+      `<assemblyIdentity version="${meta.assemblyVersion}" name="StatDeck.app" />`,
     );
   } else if (file.path === 'Views/DashboardWindow.xaml') {
     content = content
-      .replace('Title="CorePulse"', `Title="CorePulse ${meta.id}"`)
+      .replace('Title="StatDeck"', `Title="StatDeck ${meta.id}"`)
       .replace(
-        '<TextBlock Text="CorePulse" Foreground="White"',
-        `<TextBlock Text="CorePulse ${meta.id}" Foreground="White"`,
+        '<TextBlock Text="StatDeck" Foreground="White"',
+        `<TextBlock Text="StatDeck ${meta.id}" Foreground="White"`,
       );
   } else if (file.path === 'README.md') {
     content = content.replace(
-      '# CorePulse — .NET Framework 4.7.2 Hardware Monitor',
-      `# CorePulse ${meta.id} — .NET Framework 4.7.2 Hardware Monitor`,
+      '# StatDeck — .NET Framework 4.7.2 Hardware Monitor',
+      `# StatDeck ${meta.id} — .NET Framework 4.7.2 Hardware Monitor`,
     );
   }
 
@@ -248,7 +248,7 @@ export function SourceExplorerView() {
     try {
       if (meta.id === 'v0.3') {
         const bytes = await downloadZipArchive({
-          url: './downloads/corepulse-v0.3-crossplatform.zip',
+          url: './downloads/statdeck-v0.3-crossplatform.zip',
           filename: meta.zipName,
           manifestFallbackUrl: './v03-src/manifest.json',
           assetBaseUrl: './v03-src',
@@ -267,12 +267,12 @@ export function SourceExplorerView() {
           if (!response.ok) {
             throw new Error(`Failed to load ${file.path}`);
           }
-          zip.file(`CorePulse-${meta.id}/${file.path}`, await response.arrayBuffer(), {
+          zip.file(`StatDeck-${meta.id}/${file.path}`, await response.arrayBuffer(), {
             compression: 'STORE',
             createFolders: false,
           });
         } else {
-          zip.file(`CorePulse-${meta.id}/${file.path}`, file.content, {
+          zip.file(`StatDeck-${meta.id}/${file.path}`, file.content, {
             compression: 'DEFLATE',
             createFolders: false,
           });
@@ -294,15 +294,15 @@ export function SourceExplorerView() {
     setDownloadingDemo(true);
     try {
       const bytes = await downloadZipArchive({
-        url: './downloads/corepulse-demo-site.zip',
-        filename: 'CorePulse-Demo-GitHubPages.zip',
+        url: './downloads/statdeck-demo-site.zip',
+        filename: 'StatDeck-Demo-GitHubPages.zip',
         manifestFallbackUrl: './demo-site/manifest.json',
         assetBaseUrl: './demo-site',
         inMemoryOverrides: {
-          'downloads/corepulse-skin-site.zip': buildSkinSiteZipBuffer,
+          'downloads/statdeck-skin-site.zip': buildSkinSiteZipBuffer,
         },
       });
-      setDownloadSuccess(`Saved CorePulse-Demo-GitHubPages.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
+      setDownloadSuccess(`Saved StatDeck-Demo-GitHubPages.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : 'Failed to download demo site zip.');
     } finally {
@@ -316,7 +316,7 @@ export function SourceExplorerView() {
     setDownloadingSkin(true);
     try {
       const bytes = await downloadSkinSiteZip();
-      setDownloadSuccess(`Saved CorePulse-Skins-Website.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
+      setDownloadSuccess(`Saved StatDeck-Skins-Website.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
     } catch (err) {
       setDownloadError(err instanceof Error ? err.message : 'Failed to build skin site zip.');
     } finally {
@@ -330,7 +330,7 @@ export function SourceExplorerView() {
         <div>
           <h2 className="text-[17px] font-bold text-[#0E1D30]">
             {isCrossPlatform
-              ? 'CorePulse v0.3 Cross-Platform Desktop (Win · Mac · Linux)'
+              ? 'StatDeck v0.3 Cross-Platform Desktop (Win · Mac · Linux)'
               : `C# WPF Solution (.NET 4.7.2 · ${activeMeta.id})`}
           </h2>
           <p className="text-xs text-slate-500">
@@ -406,14 +406,14 @@ export function SourceExplorerView() {
               }`}
             >
               <div className="min-w-0">
-                <div className="text-[13px] font-bold text-[#0E1D30] font-mono">CorePulse {ver.label}</div>
+                <div className="text-[13px] font-bold text-[#0E1D30] font-mono">StatDeck {ver.label}</div>
                 <div className="text-[11px] text-[#64748B] truncate">{ver.note}</div>
               </div>
               <button
                 type="button"
                 disabled={downloadingZip}
                 onClick={() => handleDownloadZip(ver)}
-                aria-label={`Download CorePulse ${ver.label} source zip`}
+                aria-label={`Download StatDeck ${ver.label} source zip`}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-[11px] font-semibold text-[#0E1D30] hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3 h-3" aria-hidden="true" />
@@ -430,7 +430,7 @@ export function SourceExplorerView() {
           <div className="min-w-0">
             <div className="text-[13px] font-bold text-[#0E1D30] flex items-center gap-1.5">
               <Palette className="w-3.5 h-3.5 text-[#1652A8] shrink-0" aria-hidden="true" />
-              CorePulse Skins Website
+              StatDeck Skins Website
             </div>
             <div className="text-[11px] text-[#64748B] truncate">
               12 files · 6 templates · 8 skins · Issue template · MIT
@@ -438,10 +438,10 @@ export function SourceExplorerView() {
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <a
-              href="https://kartiik-star.github.io/CorePulse-Skins/"
+              href="https://kartiik-star.github.io/StatDeck-Skins/"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Open live CorePulse Skins website"
+              aria-label="Open live StatDeck Skins website"
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-[11px] font-semibold text-[#0E1D30] hover:bg-slate-50 whitespace-nowrap"
             >
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -451,7 +451,7 @@ export function SourceExplorerView() {
               type="button"
               onClick={handleDownloadSkinZip}
               disabled={downloadingSkin}
-              aria-label="Download CorePulse Skins Website zip"
+              aria-label="Download StatDeck Skins Website zip"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1652A8] bg-[#F0F6FE] text-[11px] font-semibold text-[#1652A8] hover:bg-[#E2EEFC] disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3 h-3" aria-hidden="true" />
@@ -464,7 +464,7 @@ export function SourceExplorerView() {
           <div className="min-w-0">
             <div className="text-[13px] font-bold text-[#0E1D30] flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-[#1652A8] shrink-0" aria-hidden="true" />
-              CorePulse Demo Site (GitHub Pages)
+              StatDeck Demo Site (GitHub Pages)
             </div>
             <div className="text-[11px] text-[#64748B] truncate">
               Browser demo + local .bat/.sh launcher · .nojekyll · MIT
@@ -472,10 +472,10 @@ export function SourceExplorerView() {
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <a
-              href="https://kartiik-star.github.io/CorePulse-Demo/"
+              href="https://kartiik-star.github.io/StatDeck-Demo/"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Open live CorePulse Demo website"
+              aria-label="Open live StatDeck Demo website"
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-[11px] font-semibold text-[#0E1D30] hover:bg-slate-50 whitespace-nowrap"
             >
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -485,7 +485,7 @@ export function SourceExplorerView() {
               type="button"
               onClick={handleDownloadDemoZip}
               disabled={downloadingDemo}
-              aria-label="Download CorePulse Demo Site zip"
+              aria-label="Download StatDeck Demo Site zip"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#1652A8] bg-[#F0F6FE] text-[11px] font-semibold text-[#1652A8] hover:bg-[#E2EEFC] disabled:opacity-60 whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3 h-3" aria-hidden="true" />

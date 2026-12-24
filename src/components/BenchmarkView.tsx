@@ -275,7 +275,7 @@ export function BenchmarkView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `corepulse-bench-${run.presetId}-${run.id}.${format}`;
+    a.download = `statdeck-bench-${run.presetId}-${run.id}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();

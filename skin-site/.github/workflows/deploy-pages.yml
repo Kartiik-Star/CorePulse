@@ -1,4 +1,4 @@
-name: Deploy CorePulse Skins to GitHub Pages
+name: Deploy StatDeck Skins to GitHub Pages
 
 on:
   push:

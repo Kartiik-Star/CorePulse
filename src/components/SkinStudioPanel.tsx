@@ -6,17 +6,17 @@ import {
   loadSavedSkins,
   saveCustomSkins,
   validateAndParseSkin,
-  type CorePulseSkin,
+  type StatDeckSkin,
 } from '../utils/overlaySkins';
 import { downloadSkinSiteZip } from '../utils/zipDownload';
 import type { OverlayLayout } from '../types';
 
 interface SkinStudioPanelProps {
-  activeSkin: CorePulseSkin | null;
+  activeSkin: StatDeckSkin | null;
   currentLayout: OverlayLayout;
   currentOpacityPct: number;
   currentRadius: number;
-  onApplySkin: (skin: CorePulseSkin | null) => void;
+  onApplySkin: (skin: StatDeckSkin | null) => void;
   onNotice: (message: string) => void;
 }
 
@@ -29,8 +29,8 @@ export function SkinStudioPanel({
   onNotice,
 }: SkinStudioPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [savedSkins, setSavedSkins] = useState<CorePulseSkin[]>(() => loadSavedSkins());
-  const [draft, setDraft] = useState<CorePulseSkin>(
+  const [savedSkins, setSavedSkins] = useState<StatDeckSkin[]>(() => loadSavedSkins());
+  const [draft, setDraft] = useState<StatDeckSkin>(
     activeSkin ?? {
       ...STARTER_SKINS[0],
       layout: currentLayout,
@@ -39,7 +39,7 @@ export function SkinStudioPanel({
     },
   );
 
-  const updateDraft = (patch: Partial<CorePulseSkin>) => {
+  const updateDraft = (patch: Partial<StatDeckSkin>) => {
     setDraft((prev) => {
       const next = { ...prev, ...patch };
       onApplySkin(next);
@@ -47,14 +47,14 @@ export function SkinStudioPanel({
     });
   };
 
-  const handlePickStarter = (skin: CorePulseSkin) => {
+  const handlePickStarter = (skin: StatDeckSkin) => {
     setDraft(skin);
     onApplySkin(skin);
     onNotice(`Applied skin "${skin.name}" by ${skin.author}.`);
   };
 
   const handleSaveLocal = () => {
-    const clean: CorePulseSkin = {
+    const clean: StatDeckSkin = {
       ...draft,
       id: `${draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'skin'}-${Date.now().toString(36)}`,
     };
@@ -81,7 +81,7 @@ export function SkinStudioPanel({
       const next = [parsed.skin, ...savedSkins.filter((s) => s.id !== parsed.skin.id)].slice(0, 12);
       setSavedSkins(next);
       saveCustomSkins(next);
-      onNotice(`Imported skin "${parsed.skin.name}" safely (.cpskin.json validated).`);
+      onNotice(`Imported skin "${parsed.skin.name}" safely (.sdskin.json validated).`);
     } catch {
       onNotice('Could not read skin file.');
     }
@@ -93,7 +93,7 @@ export function SkinStudioPanel({
         <div>
           <h3 className="text-[15px] font-bold text-[#0E1D30] flex items-center gap-2">
             <Palette className="w-4.5 h-4.5 text-[#1652A8]" aria-hidden="true" />
-            Overlay Skin Studio (.cpskin.json)
+            Overlay Skin Studio (.sdskin.json)
           </h3>
           <p className="text-[11.5px] text-[#64748B] mt-0.5">
             Create, customize, share, and import Afterburner-style skins safely — pure JSON colors &amp; layout with zero executable code.
@@ -117,10 +117,10 @@ export function SkinStudioPanel({
           <input
             ref={fileRef}
             type="file"
-            accept=".json,.cpskin.json"
+            accept=".json,.sdskin.json"
             onChange={handleImport}
             className="sr-only"
-            aria-label="Import CorePulse skin JSON file"
+            aria-label="Import StatDeck skin JSON file"
           />
           <button
             type="button"
@@ -134,12 +134,12 @@ export function SkinStudioPanel({
             type="button"
             onClick={() => {
               downloadSkinFile(draft);
-              onNotice(`Exported "${draft.name}" as .cpskin.json.`);
+              onNotice(`Exported "${draft.name}" as .sdskin.json.`);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1652A8] text-white text-[11.5px] font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Export .cpskin.json
+            Export .sdskin.json
           </button>
         </div>
       </div>
@@ -243,13 +243,13 @@ export function SkinStudioPanel({
         ))}
       </div>
 
-      {/* Extra Visual Controls matching CorePulse Skins Website */}
+      {/* Extra Visual Controls matching StatDeck Skins Website */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <label className="space-y-1 text-[11.5px]">
           <span className="font-semibold text-[#5B6B7F]">Font Family</span>
           <select
             value={draft.fontFamily ?? 'mono'}
-            onChange={(e) => updateDraft({ fontFamily: e.target.value as CorePulseSkin['fontFamily'] })}
+            onChange={(e) => updateDraft({ fontFamily: e.target.value as StatDeckSkin['fontFamily'] })}
             className="w-full rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-2 py-1.5 text-[12px] text-[#0E1D30]"
           >
             <option value="mono">JetBrains Mono</option>
@@ -261,7 +261,7 @@ export function SkinStudioPanel({
           <span className="font-semibold text-[#5B6B7F]">Padding</span>
           <select
             value={draft.paddingScale ?? 'normal'}
-            onChange={(e) => updateDraft({ paddingScale: e.target.value as CorePulseSkin['paddingScale'] })}
+            onChange={(e) => updateDraft({ paddingScale: e.target.value as StatDeckSkin['paddingScale'] })}
             className="w-full rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-2 py-1.5 text-[12px] text-[#0E1D30]"
           >
             <option value="tight">Tight</option>
@@ -273,7 +273,7 @@ export function SkinStudioPanel({
           <span className="font-semibold text-[#5B6B7F]">Border Style</span>
           <select
             value={draft.borderStyle ?? 'solid'}
-            onChange={(e) => updateDraft({ borderStyle: e.target.value as CorePulseSkin['borderStyle'] })}
+            onChange={(e) => updateDraft({ borderStyle: e.target.value as StatDeckSkin['borderStyle'] })}
             className="w-full rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] px-2 py-1.5 text-[12px] text-[#0E1D30]"
           >
             <option value="solid">Solid</option>
@@ -312,12 +312,12 @@ export function SkinStudioPanel({
           <Globe className="w-4 h-4 text-[#1652A8] shrink-0 mt-0.5" aria-hidden="true" />
           <p className="leading-relaxed">
             <strong className="text-[#0E1D30]">Community Skin Maker Website Included (MIT — Copyright (c) 2026 Kartiik):</strong>{' '}
-            Host the standalone <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">CorePulse-Skins</code> site with 6 templates, 8 ready-made skins, instant <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">.cpskin.json</code> downloads, and GitHub Issue moderation (<code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">pending-review</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">on-hold</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">approved</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">rejected</code>) with <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">RULES.md</code> enforcement.
+            Host the standalone <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">StatDeck-Skins</code> site with 6 templates, 8 ready-made skins, instant <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">.sdskin.json</code> downloads, and GitHub Issue moderation (<code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">pending-review</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">on-hold</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">approved</code> / <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">rejected</code>) with <code className="font-mono text-[11px] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">RULES.md</code> enforcement.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
-            href="https://kartiik-star.github.io/CorePulse-Skins/"
+            href="https://kartiik-star.github.io/StatDeck-Skins/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-[#0E1D30] text-[11.5px] font-semibold hover:bg-slate-50 whitespace-nowrap shrink-0"
@@ -330,7 +330,7 @@ export function SkinStudioPanel({
             onClick={async () => {
               try {
                 const bytes = await downloadSkinSiteZip();
-                onNotice(`Saved CorePulse-Skins-Website.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
+                onNotice(`Saved StatDeck-Skins-Website.zip (${Math.round(bytes / 1024)} KB) — ready to extract.`);
               } catch (err) {
                 onNotice(err instanceof Error ? err.message : 'Failed to build Skin Site zip.');
               }

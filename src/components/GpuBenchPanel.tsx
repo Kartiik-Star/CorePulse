@@ -150,7 +150,7 @@ export function GpuBenchPanel({ snapshot, accentHex, onNotice, onScoreSaved }: G
     ctx.fillStyle = 'rgba(226, 232, 240, 0.62)';
     ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(`COREPULSE 3D · ${RES_CONFIG[res].label} · ${faces.length} SHADED NODES`, 14, h - 14);
+    ctx.fillText(`STATDECK 3D · ${RES_CONFIG[res].label} · ${faces.length} SHADED NODES`, 14, h - 14);
   };
 
   useEffect(() => {

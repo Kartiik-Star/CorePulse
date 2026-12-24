@@ -9,9 +9,9 @@ const DEMO_OUT = path.join(ROOT, 'public', 'demo-site');
 const V03_OUT = path.join(ROOT, 'public', 'v03-src');
 const SKIN_SRC = path.join(ROOT, 'skin-site');
 const DOWNLOADS_DIR = path.join(ROOT, 'public', 'downloads');
-const SKIN_ZIP_PATH = path.join(DOWNLOADS_DIR, 'corepulse-skin-site.zip');
-const DEMO_ZIP_PATH = path.join(DOWNLOADS_DIR, 'corepulse-demo-site.zip');
-const V03_ZIP_PATH = path.join(DOWNLOADS_DIR, 'corepulse-v0.3-crossplatform.zip');
+const SKIN_ZIP_PATH = path.join(DOWNLOADS_DIR, 'statdeck-skin-site.zip');
+const DEMO_ZIP_PATH = path.join(DOWNLOADS_DIR, 'statdeck-demo-site.zip');
+const V03_ZIP_PATH = path.join(DOWNLOADS_DIR, 'statdeck-v0.3-crossplatform.zip');
 
 const SKIN_TS_OUT = path.join(ROOT, 'src', 'data', 'skinSiteFiles.ts');
 
@@ -80,7 +80,7 @@ function injectFileProtocolFallback(html) {
     '  card.style.cssText="max-width:560px;background:#fff;border:1px solid #DCE3EC;border-radius:14px;padding:24px;box-shadow:0 12px 32px rgba(14,29,48,0.08);";',
     '  var h=document.createElement("h1");',
     '  h.style.cssText="margin:0 0 8px;font-size:20px;";',
-    '  h.textContent="CorePulse Demo Must Run via HTTP or GitHub Pages";',
+    '  h.textContent="StatDeck Demo Must Run via HTTP or GitHub Pages";',
     '  var p=document.createElement("p");',
     '  p.style.cssText="margin:0 0 12px;font-size:14px;line-height:1.55;color:#475569;";',
     '  p.textContent="Browsers block module scripts when opened directly as file://. To preview on your PC or host it:";',
@@ -88,7 +88,7 @@ function injectFileProtocolFallback(html) {
     '  ul.style.cssText="margin:0 0 14px;padding-left:20px;font-size:13.5px;line-height:1.6;color:#334155;";',
     '  ["Windows: double-click Preview-Demo-Windows.bat in this folder",',
     '   "macOS / Linux: run ./preview-demo-mac-linux.sh (or python3 -m http.server 8080)",',
-    '   "GitHub Pages: upload all extracted files to your CorePulse-Demo repo"].forEach(function(line){',
+    '   "GitHub Pages: upload all extracted files to your StatDeck-Demo repo"].forEach(function(line){',
     '    var li=document.createElement("li"); li.textContent=line; ul.appendChild(li);',
     '  });',
     '  var foot=document.createElement("p");',
@@ -120,12 +120,12 @@ function buildDemoDirectory() {
     recursive: true,
     filter: (src) => !src.includes(`${path.sep}aistudio`) && !src.endsWith('/aistudio'),
   });
-  fs.cpSync(path.join(ROOT, 'public', 'assets', 'corepulse'), path.join(DEMO_OUT, 'assets', 'corepulse'), {
+  fs.cpSync(path.join(ROOT, 'public', 'assets', 'statdeck'), path.join(DEMO_OUT, 'assets', 'statdeck'), {
     recursive: true,
   });
 
   fs.mkdirSync(path.join(DEMO_OUT, 'downloads'), { recursive: true });
-  fs.copyFileSync(SKIN_ZIP_PATH, path.join(DEMO_OUT, 'downloads', 'corepulse-skin-site.zip'));
+  fs.copyFileSync(SKIN_ZIP_PATH, path.join(DEMO_OUT, 'downloads', 'statdeck-skin-site.zip'));
 
   fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(DEMO_OUT, 'LICENSE'));
   fs.copyFileSync(path.join(ROOT, 'PRIVACY.md'), path.join(DEMO_OUT, 'PRIVACY.md'));
@@ -134,20 +134,20 @@ function buildDemoDirectory() {
   fs.writeFileSync(
     path.join(DEMO_OUT, 'README.md'),
     [
-      '# CorePulse — Interactive Web Demo (Demo Only)',
+      '# StatDeck — Interactive Web Demo (Demo Only)',
       '',
-      '**Try CorePulse v0.3 right in your browser — 100% free, no login, and zero data collection.**',
+      '**Try StatDeck v0.3 right in your browser — 100% free, no login, and zero data collection.**',
       '',
-      '- **Live Web Demo:** https://kartiik-star.github.io/CorePulse-Demo/',
-      '- **Full Desktop App (Windows 11 · macOS Silicon & Intel · Linux):** https://github.com/Kartiik-Star/CorePulse',
-      '- **Download Native Installers:** https://github.com/Kartiik-Star/CorePulse/releases',
-      '- **Custom Overlay Skins Site:** https://kartiik-star.github.io/CorePulse-Skins/ (Repo: https://github.com/Kartiik-Star/CorePulse-Skins)',
+      '- **Live Web Demo:** https://kartiik-star.github.io/StatDeck-Demo/',
+      '- **Full Desktop App (Windows 11 · macOS Silicon & Intel · Linux):** https://github.com/Kartiik-Star/StatDeck',
+      '- **Download Native Installers:** https://github.com/Kartiik-Star/StatDeck/releases',
+      '- **Custom Overlay Skins Site:** https://kartiik-star.github.io/StatDeck-Skins/ (Repo: https://github.com/Kartiik-Star/StatDeck-Skins)',
       '- **License:** MIT (`Copyright (c) 2026 Kartiik`) — see [`LICENSE`](./LICENSE)',
       '- **Privacy:** **Zero telemetry, zero tracking, zero ads** — see [`PRIVACY.md`](./PRIVACY.md)',
       '',
       '---',
       '',
-      '> **Important Notice:** This hosted site is **strictly for demo and preview purposes**. Browsers sandbox low-level hardware sensor APIs, so temperatures and fan RPMs here use realistic machine presets, while compute, GPU shader, RAM, storage, and network benchmarks run live on your device. For full native hardware monitoring, download the **CorePulse v0.3 desktop app** from [GitHub Releases](https://github.com/Kartiik-Star/CorePulse/releases).',
+      '> **Important Notice:** This hosted site is **strictly for demo and preview purposes**. Browsers sandbox low-level hardware sensor APIs, so temperatures and fan RPMs here use realistic machine presets, while compute, GPU shader, RAM, storage, and network benchmarks run live on your device. For full native hardware monitoring, download the **StatDeck v0.3 desktop app** from [GitHub Releases](https://github.com/Kartiik-Star/StatDeck/releases).',
       '',
       '---',
       '',
@@ -156,23 +156,25 @@ function buildDemoDirectory() {
       '- **Live Telemetry & Cross-Platform Presets:** Preview Windows 11 (Intel & AMD), macOS (Apple Silicon & Intel), and Linux layouts with per-core clocks, temperatures, and CSV log export.',
       '- **Real In-Browser Benchmarks:** Run **CPU Single/Multi-Core**, **WebGL2 3D GPU Shader**, **RAM Bandwidth/Latency**, **OPFS/IndexedDB SSD Speed**, and **Wi-Fi RTT/Jitter/Throughput** probes.',
       '- **Deterministic PC Grading & Comparisons:** See your overall grade (`S+`–`D`), **What This PC Is Best At**, **What It Is Not Good At**, equivalent Intel/AMD/NVIDIA components, and rigs ranked below yours (zero AI).',
-      '- **Watermark-Free PDF Report:** Generate a clean PDF hardware & benchmark report with the CorePulse logo clearly visible and zero watermarks.',
-      '- **MSI Afterburner-Style Overlay Maker:** Customize 36 sensors across 7 layouts, test **8 starter skins**, or import/export `.cpskin.json` skins.',
+      '- **Watermark-Free PDF Report:** Generate a clean PDF hardware & benchmark report with the StatDeck logo clearly visible and zero watermarks.',
+      '- **MSI Afterburner-Style Overlay Maker:** Customize 36 sensors across 7 layouts, test **8 starter skins**, or import/export `.sdskin.json` skins.',
       '- **Editable Christmas Snow & Lights:** Smooth falling snow, twinkling hanging string lights, seasonal backdrop tint, and editable greeting — auto-on in December or toggleable anytime from the toolbar snowflake button and **Settings**.',
       '',
       '---',
       '',
-      '## Privacy, Code Signing & About the Creator',
+      '## Privacy, MIT Credit, Code Signing & About the Creator',
       '',
-      '- **I Do Not Collect Any Data:** I am just a tech lover building free, open-source software to make life easier for gamers, creators, and everyday PC users. Everything runs locally in your browser.',
-      '- **Help Us Qualify for SignPath Code Signing:** CorePulse’s initial free SignPath Foundation application was declined because the project is still brand-new. If you enjoy CorePulse, please **share this demo and [give CorePulse a Star on GitHub](https://github.com/Kartiik-Star/CorePulse)** — stars and community users help qualify CorePulse for trusted signed installers!',
+      '- **I Do Not Collect Any Data:** Zero telemetry, zero analytics, zero crash uploads, zero ads, and zero accounts. Everything runs locally in your browser.',
+      '- **MIT License (`Copyright (c) 2026 Kartiik`):** Free to use, modify, and build on; you are legally required to keep `Copyright (c) 2026 Kartiik` and the MIT license notice in copies or substantial portions of the code.',
+      '- **Want the Real Desktop App?** Download **`StatDeck-Multi.exe`** (Windows, install/update/repair/2-folder uninstall; `.msi` is for IT/enterprise), **`StatDeck_0.3.0_aarch64.dmg`** (Apple Silicon), **`StatDeck_0.3.0_x64.dmg`** (Intel Mac), or **`StatDeck_0.3.0_amd64.AppImage`** (best for Linux) at [GitHub Releases](https://github.com/Kartiik-Star/StatDeck/releases/latest).',
+      '- **Help Us Qualify for SignPath Code Signing:** StatDeck’s initial free SignPath Foundation application was declined because the project is still brand-new. If you enjoy StatDeck, please **share this demo and [give StatDeck a Star on GitHub](https://github.com/Kartiik-Star/StatDeck)**!',
       '',
       '---',
       '',
       '## Preview Locally or Host on GitHub Pages',
       '',
       '### Host on GitHub Pages',
-      '1. Upload **all files and folders** in this package (including `.nojekyll`, `index.html`, `assets/`, and `downloads/`) to `CorePulse-Demo`.',
+      '1. Upload **all files and folders** in this package (including `.nojekyll`, `index.html`, `assets/`, and `downloads/`) to `StatDeck-Demo`.',
       '2. Go to **Settings → Pages → Build and deployment**, pick **Deploy from a branch → `main` → `/ (root)`**, and save.',
       '',
       '### Run Locally on Your PC',
@@ -188,7 +190,7 @@ function buildDemoDirectory() {
     path.join(DEMO_OUT, 'Preview-Demo-Windows.bat'),
     [
       '@echo off',
-      'echo Starting local CorePulse Demo server at http://localhost:8080 ...',
+      'echo Starting local StatDeck Demo server at http://localhost:8080 ...',
       'start "" http://localhost:8080',
       'where py >nul 2>nul && (py -m http.server 8080 & goto :eof)',
       'where python >nul 2>nul && (python -m http.server 8080 & goto :eof)',
@@ -205,7 +207,7 @@ function buildDemoDirectory() {
     [
       '#!/usr/bin/env bash',
       'set -e',
-      'echo "Opening CorePulse Demo at http://localhost:8080 ..."',
+      'echo "Opening StatDeck Demo at http://localhost:8080 ..."',
       'if command -v python3 >/dev/null 2>&1; then',
       '  (sleep 1 && (open http://localhost:8080 2>/dev/null || xdg-open http://localhost:8080 2>/dev/null || true)) &',
       '  python3 -m http.server 8080',
@@ -230,7 +232,7 @@ function buildDemoDirectory() {
     path.join(DEMO_OUT, 'manifest.json'),
     `${JSON.stringify(
       {
-        app: 'CorePulse Demo Site',
+        app: 'StatDeck Demo Site',
         version: '0.3.0',
         mode: 'demo-only',
         license: 'MIT (Copyright (c) 2026 Kartiik)',
@@ -298,7 +300,7 @@ function stageV03CrossPlatformSource() {
       return !norm.includes('src-tauri/target') && !norm.includes('src-tauri/icons/android') && !norm.includes('src-tauri/icons/ios');
     },
   });
-  fs.cpSync(path.join(ROOT, 'public', 'assets', 'corepulse'), path.join(V03_OUT, 'public', 'assets', 'corepulse'), {
+  fs.cpSync(path.join(ROOT, 'public', 'assets', 'statdeck'), path.join(V03_OUT, 'public', 'assets', 'statdeck'), {
     recursive: true,
   });
   fs.cpSync(path.join(ROOT, 'skin-site'), path.join(V03_OUT, 'skin-site'), { recursive: true });
@@ -309,7 +311,7 @@ function stageV03CrossPlatformSource() {
     path.join(V03_OUT, 'manifest.json'),
     `${JSON.stringify(
       {
-        app: 'CorePulse v0.3 Cross-Platform Desktop',
+        app: 'StatDeck v0.3 Cross-Platform Desktop',
         version: '0.3.0',
         platforms: ['Windows 11', 'macOS Apple Silicon', 'macOS Intel', 'Linux'],
         license: 'MIT (Copyright (c) 2026 Kartiik)',

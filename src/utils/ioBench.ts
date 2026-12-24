@@ -35,7 +35,7 @@ export interface IoBenchSnapshot {
   wifi: WifiSpeedResult | null;
 }
 
-export const IO_BENCH_STORAGE_KEY = 'corepulse.v3.ioBench';
+export const IO_BENCH_STORAGE_KEY = 'statdeck.v3.ioBench';
 
 export function loadIoBenchSnapshot(): IoBenchSnapshot {
   try {
@@ -153,7 +153,7 @@ export async function runSsdSpeedTest(): Promise<SsdSpeedResult> {
     const navStorage = navigator.storage as StorageManager & { getDirectory?: () => Promise<FileSystemDirectoryHandle> };
     if (navStorage && typeof navStorage.getDirectory === 'function') {
       const root = await navStorage.getDirectory();
-      const fileName = 'corepulse-io-bench.tmp';
+      const fileName = 'statdeck-io-bench.tmp';
       const handle = await root.getFileHandle(fileName, { create: true });
 
       const wStart = performance.now();
@@ -202,7 +202,7 @@ export async function runSsdSpeedTest(): Promise<SsdSpeedResult> {
   // Attempt 2: IndexedDB Blob timing
   try {
     const idbResult = await new Promise<{ seqWriteMbps: number; seqReadMbps: number; random4kIops: number }>((resolve, reject) => {
-      const req = indexedDB.open('corepulse-io-bench-db', 1);
+      const req = indexedDB.open('statdeck-io-bench-db', 1);
       req.onerror = () => reject(req.error);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains('blobs')) {
@@ -246,7 +246,7 @@ export async function runSsdSpeedTest(): Promise<SsdSpeedResult> {
           const random4kIops = Math.round(ops / Math.max(0.005, (performance.now() - kStart) / 1000));
 
           db.close();
-          indexedDB.deleteDatabase('corepulse-io-bench-db');
+          indexedDB.deleteDatabase('statdeck-io-bench-db');
           resolve({ seqWriteMbps, seqReadMbps, random4kIops });
         } catch (err) {
           reject(err);
@@ -258,7 +258,7 @@ export async function runSsdSpeedTest(): Promise<SsdSpeedResult> {
       backend: 'IndexedDB',
       ...idbResult,
       testSizeMb,
-      note: 'Measured via IndexedDB disk cache. Use the native CorePulse desktop app for raw NVMe/SATA speeds.',
+      note: 'Measured via IndexedDB disk cache. Use the native StatDeck desktop app for raw NVMe/SATA speeds.',
       testedAt: Date.now(),
     };
   } catch {
@@ -295,7 +295,7 @@ export async function runWifiSpeedTest(): Promise<WifiSpeedResult> {
   const reportedDownlinkMbps = typeof navConn?.downlink === 'number' ? Number(navConn.downlink.toFixed(1)) : null;
   const reportedRttMs = typeof navConn?.rtt === 'number' ? navConn.rtt : null;
 
-  const assetUrl = './assets/corepulse/CorePulse.png';
+  const assetUrl = './assets/statdeck/StatDeck.png';
   const rtts: number[] = [];
   let totalBytes = 0;
   let totalMs = 0;

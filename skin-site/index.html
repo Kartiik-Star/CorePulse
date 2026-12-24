@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CorePulse Skins — Overlay Builder &amp; Community Gallery</title>
+    <title>StatDeck Skins — Overlay Builder &amp; Community Gallery</title>
     <meta
       name="description"
-      content="Design, preview, download, and submit custom MSI Afterburner-style .cpskin.json overlay skins for CorePulse v0.3 on Windows, macOS, and Linux."
+      content="Design, preview, download, and submit custom MSI Afterburner-style .sdskin.json overlay skins for StatDeck v0.3 on Windows, macOS, and Linux."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,7 +19,7 @@
   <body>
     <canvas id="holidaySnowCanvas" class="holiday-snow-canvas" aria-hidden="true"></canvas>
     <header class="topbar">
-      <a href="#gallery" class="brand">CorePulse Skins</a>
+      <a href="#gallery" class="brand">StatDeck Skins</a>
       <nav class="nav" aria-label="Primary">
         <button type="button" data-view="gallery" class="active">Gallery</button>
         <button type="button" data-view="templates">Templates</button>
@@ -30,8 +30,8 @@
         <button type="button" class="btn sm holiday-trigger" id="btnHolidayMenu" aria-expanded="false" aria-controls="holidayPopover" title="Customize Christmas snow & lights">
           ❄ Snow &amp; Lights
         </button>
-        <a id="mainRepoLink" class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
-          Get CorePulse
+        <a id="mainRepoLink" class="btn primary" href="https://github.com/Kartiik-Star/StatDeck" target="_blank" rel="noopener noreferrer">
+          Get StatDeck
         </a>
       </div>
     </header>
@@ -81,9 +81,9 @@
         <div class="hero">
           <div>
             <div id="holidayGreeting" class="holiday-greeting hidden">❄ Merry Christmas!</div>
-            <h1>Custom Overlay Skins for CorePulse</h1>
+            <h1>Custom Overlay Skins for StatDeck</h1>
             <p>
-              Pure declarative <code>.cpskin.json</code> skins — zero scripts, zero ads, 100% free &amp; safe.
+              Pure declarative <code>.sdskin.json</code> skins — zero scripts, zero ads, 100% free &amp; safe.
               Download any skin immediately or customize your own and submit it for owner approval.
             </p>
           </div>
@@ -96,7 +96,7 @@
         <div class="section-head">
           <div>
             <h2>Approved Community Skins</h2>
-            <p id="galleryCount">Ready-made skins compatible with CorePulse v0.3 on Windows, macOS &amp; Linux.</p>
+            <p id="galleryCount">Ready-made skins compatible with StatDeck v0.3 on Windows, macOS &amp; Linux.</p>
           </div>
           <div class="tabs" id="galleryFilters">
             <button type="button" data-cat="All" class="active">All</button>
@@ -127,13 +127,13 @@
         <div class="section-head">
           <div>
             <h2>Ultra-Customizable Skin Builder</h2>
-            <p>Design live, download <code>.cpskin.json</code> immediately for your own CorePulse app, or submit to the public gallery.</p>
+            <p>Design live, download <code>.sdskin.json</code> immediately for your own StatDeck app, or submit to the public gallery.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input type="file" id="importInput" accept=".json,.cpskin.json" class="hidden" />
-            <button type="button" class="btn" id="btnImportSkin">Import .cpskin.json</button>
+            <input type="file" id="importInput" accept=".json,.sdskin.json" class="hidden" />
+            <button type="button" class="btn" id="btnImportSkin">Import .sdskin.json</button>
             <button type="button" class="btn" id="btnCopyJson">Copy JSON</button>
-            <button type="button" class="btn primary" id="btnDownloadSkin">Download .cpskin.json</button>
+            <button type="button" class="btn primary" id="btnDownloadSkin">Download .sdskin.json</button>
           </div>
         </div>
 
@@ -161,7 +161,7 @@
 
             <div class="card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <strong style="font-size:13.5px">Sensors Shown (All 36 CorePulse Metrics)</strong>
+                <strong style="font-size:13.5px">Sensors Shown (All 36 StatDeck Metrics)</strong>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <button type="button" class="btn sm" data-preset="minimal">Minimal</button>
                   <button type="button" class="btn sm" data-preset="esports">Esports</button>
@@ -278,7 +278,7 @@
 
             <div class="card" style="gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong style="font-size:13.5px">Live .cpskin.json Output</strong>
+                <strong style="font-size:13.5px">Live .sdskin.json Output</strong>
                 <button type="button" class="btn primary sm" id="btnSubmitFromBuilder">Submit for Approval →</button>
               </div>
               <pre class="json-box" id="jsonPreview"></pre>
@@ -295,7 +295,7 @@
             <p class="meta-line" style="margin:4px 0 0">
               No passwords needed — submissions go directly to <strong>GitHub Issues</strong> where only the owner can label them
               <strong>approved</strong>, <strong>on-hold</strong>, or <strong>rejected</strong>.
-              Want to use your skin right now? Download <code>.cpskin.json</code> directly — zero approval needed for personal use!
+              Want to use your skin right now? Download <code>.sdskin.json</code> directly — zero approval needed for personal use!
             </p>
           </div>
 
@@ -308,8 +308,8 @@
               <li><strong>No NSFW or explicit content</strong> — keep everything clean and family-friendly for all ages.</li>
               <li><strong>No weird, suggestive, or inappropriate anime/fetish themes</strong> in names, headers, or descriptions.</li>
               <li><strong>No racism, hate speech, slurs, harassment, or extremist content</strong> — instant rejection.</li>
-              <li><strong>No spam, ads, scam links, or impersonation</strong> of CorePulse or other creators.</li>
-              <li><strong>Pure <code>.cpskin.json</code> data only</strong> — zero JavaScript, HTML, or external image URLs.</li>
+              <li><strong>No spam, ads, scam links, or impersonation</strong> of StatDeck or other creators.</li>
+              <li><strong>Pure <code>.sdskin.json</code> data only</strong> — zero JavaScript, HTML, or external image URLs.</li>
             </ul>
             <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-weight:600;color:var(--text);cursor:pointer">
               <input type="checkbox" id="rulesAgree" style="margin-top:2px" />
@@ -319,7 +319,7 @@
 
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <a id="btnSubGithub" class="btn primary" href="#" target="_blank" rel="noopener noreferrer">Submit via GitHub Issue (Moderated)</a>
-            <button type="button" class="btn" id="btnSubDownload">Download .cpskin.json for Myself</button>
+            <button type="button" class="btn" id="btnSubDownload">Download .sdskin.json for Myself</button>
             <button type="button" class="btn" id="btnSubQueue">Save to Local Draft Queue</button>
           </div>
           <pre class="json-box" id="submitJsonPreview"></pre>
@@ -363,23 +363,23 @@
         <div style="max-width:780px">
           <strong style="font-size:13.5px;color:#0e1d30">Zero Data Collection · Built by a Tech Lover</strong>
           <p class="meta-line" style="margin:3px 0 0;color:#475569">
-            I do not collect any data — no ads, no analytics, no accounts, and no tracking. I am just a tech lover building free open-source software to make people&apos;s lives easier. If you like CorePulse, please share it and give it a star on GitHub to help get it code-signed via SignPath and keep improving it!
+            I do not collect any data — no ads, no analytics, no accounts, and no tracking. I am just a tech lover building free open-source software to make people&apos;s lives easier. If you like StatDeck, please share it and give it a star on GitHub to help get it code-signed via SignPath and keep improving it!
           </p>
         </div>
-        <a class="btn primary" href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">
+        <a class="btn primary" href="https://github.com/Kartiik-Star/StatDeck" target="_blank" rel="noopener noreferrer">
           Star on GitHub
         </a>
       </div>
     </div>
 
     <footer class="footer">
-      <span>CorePulse Skins · Free &amp; Open Source (MIT License, Copyright © 2026 Kartiik) · Zero Data Collected</span>
+      <span>StatDeck Skins · Free &amp; Open Source (MIT License, Copyright © 2026 Kartiik) · Zero Data Collected</span>
       <span>
-        <a href="https://kartiik-star.github.io/CorePulse-Demo/" target="_blank" rel="noopener noreferrer">Web Demo</a> ·
+        <a href="https://kartiik-star.github.io/StatDeck-Demo/" target="_blank" rel="noopener noreferrer">Web Demo</a> ·
         <a href="./RULES.md">Rules</a> ·
         <a href="./PRIVACY.md">Privacy</a> ·
         <a href="./LICENSE">MIT License</a> ·
-        <a href="https://github.com/Kartiik-Star/CorePulse" target="_blank" rel="noopener noreferrer">Star CorePulse</a>
+        <a href="https://github.com/Kartiik-Star/StatDeck" target="_blank" rel="noopener noreferrer">Star StatDeck</a>
       </span>
     </footer>
 

@@ -8,7 +8,7 @@
 //
 // Endpoints:
 //   GET  /approved                        -> Public list of owner-approved skins
-//   POST /submit                          -> Anyone submits a sanitized .cpskin.json (status: pending)
+//   POST /submit                          -> Anyone submits a sanitized .sdskin.json (status: pending)
 //   GET  /admin/<ADMIN_SECRET_PATH>/queue -> Owner views pending queue (Bearer ADMIN_PASSWORD)
 //   POST /admin/<ADMIN_SECRET_PATH>/decide -> Owner approves or rejects ({ id, action: "approve"|"reject" })
 
@@ -33,12 +33,12 @@ function json(data, status, env, req) {
 }
 
 function sanitizeSkin(input) {
-  if (!input || typeof input !== 'object' || input.format !== 'corepulse-skin') return null;
+  if (!input || typeof input !== 'object' || input.format !== 'statdeck-skin') return null;
   const cleanStr = (v, fb, max) =>
     typeof v === 'string' ? v.replace(/[<>"'`]/g, '').trim().slice(0, max) || fb : fb;
   const cleanHex = (v, fb) => (typeof v === 'string' && HEX_RE.test(v) ? v.toUpperCase() : fb);
   return {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: `sub-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     name: cleanStr(input.name, 'Untitled Skin', 40),
@@ -46,7 +46,7 @@ function sanitizeSkin(input) {
     version: cleanStr(input.version, '1.0.0', 16),
     category: cleanStr(input.category, 'Gaming', 24),
     description: cleanStr(input.description, 'Community skin.', 160),
-    headerTitle: cleanStr(input.headerTitle, 'COREPULSE', 22),
+    headerTitle: cleanStr(input.headerTitle, 'STATDECK', 22),
     layout: LAYOUTS.includes(input.layout) ? input.layout : 'grid',
     fontFamily: ['mono', 'system-mono', 'sans'].includes(input.fontFamily) ? input.fontFamily : 'mono',
     fontScale: ['compact', 'standard', 'large'].includes(input.fontScale) ? input.fontScale : 'standard',
@@ -93,7 +93,7 @@ export default {
     if (path === '/submit' && req.method === 'POST') {
       const body = await req.json().catch(() => null);
       const skin = sanitizeSkin(body);
-      if (!skin) return json({ error: 'Invalid .cpskin.json payload' }, 400, env, req);
+      if (!skin) return json({ error: 'Invalid .sdskin.json payload' }, 400, env, req);
       const pending = (await env.SKINS_KV.get('pending', { type: 'json' })) || [];
       pending.unshift(skin);
       await env.SKINS_KV.put('pending', JSON.stringify(pending.slice(0, 200)));

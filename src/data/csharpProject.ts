@@ -5,22 +5,22 @@ import type { CSharpProjectFile } from '../types';
 
 const CSHARP_ASSET_FILES: CSharpProjectFile[] = [
   {
-    path: 'Assets/CorePulse.ico',
+    path: 'Assets/StatDeck.ico',
     folder: 'Assets',
-    name: 'CorePulse.ico',
+    name: 'StatDeck.ico',
     language: 'binary',
-    description: 'Multi-size Windows icon (16–256 px) embedded into CorePulse.exe, taskbar, Alt-Tab, window, and system tray.',
+    description: 'Multi-size Windows icon (16–256 px) embedded into StatDeck.exe, taskbar, Alt-Tab, window, and system tray.',
     content: '',
-    binaryUrl: './assets/corepulse/CorePulse.ico',
+    binaryUrl: './assets/statdeck/StatDeck.ico',
   },
   {
-    path: 'Assets/CorePulse.png',
+    path: 'Assets/StatDeck.png',
     folder: 'Assets',
-    name: 'CorePulse.png',
+    name: 'StatDeck.png',
     language: 'binary',
     description: 'High-DPI 256×256 logo used in the WPF title bar and GitHub README.',
     content: '',
-    binaryUrl: './assets/corepulse/CorePulse.png',
+    binaryUrl: './assets/statdeck/StatDeck.png',
   },
 ];
 

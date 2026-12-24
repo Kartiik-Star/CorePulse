@@ -7,7 +7,7 @@ interface DownloadsViewProps {
   onSelectPreset: (presetId: HardwarePresetId) => void;
 }
 
-const RELEASES_URL = 'https://github.com/Kartiik-Star/CorePulse/releases/latest';
+const RELEASES_URL = 'https://github.com/Kartiik-Star/StatDeck/releases/latest';
 
 interface PlatformCard {
   id: string;
@@ -24,10 +24,10 @@ const PLATFORMS: PlatformCard[] = [
   {
     id: 'windows',
     title: 'Windows 10 / 11',
-    subtitle: 'x64 & ARM64 · Desktop & Laptop',
-    packageFormat: 'NSIS .exe / .msi (v0.3 · Install / Repair / Uninstall)',
+    subtitle: 'x64 · Desktop & Laptop',
+    packageFormat: 'StatDeck-Multi.exe (recommended) / .msi for IT',
     backendApi: 'NVML · WMI/ACPI · sysinfo · Disks & Net I/O',
-    status: 'v0.3 Cross-Platform · GitHub Releases',
+    status: 'Install · Update · Repair · 2-Folder Uninstall',
     presetId: 'i7-13700k',
     icon: Monitor,
   },
@@ -35,9 +35,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-arm',
     title: 'macOS Apple Silicon',
     subtitle: 'M1 / M2 / M3 / M4 · macOS 13+',
-    packageFormat: 'Universal .dmg (arm64 + x86_64 · v0.3)',
+    packageFormat: 'StatDeck_0.3.0_aarch64.dmg (native ARM64)',
     backendApi: 'sysinfo · IOKit / SMC read-only',
-    status: 'v0.3 Cross-Platform · Universal DMG',
+    status: 'v0.3 Native Apple Silicon Build',
     presetId: 'apple-m4-pro',
     icon: Laptop,
   },
@@ -45,9 +45,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-intel',
     title: 'macOS Intel',
     subtitle: 'x86_64 MacBook & iMac · macOS 12+',
-    packageFormat: 'Universal .dmg (x86_64 slice · v0.3)',
+    packageFormat: 'StatDeck_0.3.0_x64.dmg (native x86_64)',
     backendApi: 'sysinfo · AppleSMC / IOKit read-only',
-    status: 'v0.3 Cross-Platform · Universal DMG',
+    status: 'v0.3 Native Intel Mac Build',
     presetId: 'mac-intel-i9',
     icon: Cpu,
   },
@@ -55,7 +55,7 @@ const PLATFORMS: PlatformCard[] = [
     id: 'linux',
     title: 'Linux (All Distros)',
     subtitle: 'Ubuntu · Fedora · Arch · SteamOS',
-    packageFormat: '.AppImage / .deb / .rpm (v0.3)',
+    packageFormat: '.AppImage (best for all) / .deb / .rpm',
     backendApi: 'sysfs hwmon · NVML · /proc · sysinfo',
     status: 'v0.3 Cross-Platform · GitHub Releases',
     presetId: 'linux-7950x',
@@ -78,7 +78,7 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a
-            href="https://kartiik-star.github.io/CorePulse-Skins/"
+            href="https://kartiik-star.github.io/StatDeck-Skins/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D4DCE6] bg-white text-[#0E1D30] text-[12px] font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap"
@@ -87,7 +87,7 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
             <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />
           </a>
           <a
-            href="https://github.com/Kartiik-Star/CorePulse"
+            href="https://github.com/Kartiik-Star/StatDeck"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D4DCE6] bg-white text-[#0E1D30] text-[12px] font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap"
@@ -198,7 +198,7 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
           <div className="rounded-lg bg-amber-50/60 border border-amber-200 p-4 space-y-1.5">
             <div className="font-bold text-[#0E1D30]">External RTSS Hook (Optional Separate Download)</div>
             <p className="text-[#475569] leading-relaxed">
-              RivaTuner Statistics Server (RTSS) cannot be legally bundled inside CorePulse. Download it separately from Guru3D only if you want exclusive-fullscreen DirectX/Vulkan hooks. Note: hooked overlays carry higher risk in strict anti-cheat games.
+              RivaTuner Statistics Server (RTSS) cannot be legally bundled inside StatDeck. Download it separately from Guru3D only if you want exclusive-fullscreen DirectX/Vulkan hooks. Note: hooked overlays carry higher risk in strict anti-cheat games.
             </p>
           </div>
         </div>
@@ -222,29 +222,29 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
           </button>
         </div>
         <p className="leading-relaxed">
-          CorePulse v0.3 strictly uses <strong>2 folders only</strong> on every operating system — one for the app binary and one for your local settings/data. Re-running Setup automatically compares versions: if the installer is newer it asks <strong>“Should CorePulse update?”</strong> (preserving your settings), same version offers <strong>Repair / Reinstall</strong> or <strong>Uninstall</strong>, and older installers warn before downgrading. Uninstalling always asks whether to <strong>Remove Everything</strong> (both folders, shortcuts, and registry keys) or keep your settings.
+          StatDeck v0.3 strictly uses <strong>2 folders only</strong> on every operating system — one for the app binary and one for your local settings/data. Re-running Setup automatically compares versions: if the installer is newer it asks <strong>“Should StatDeck update?”</strong> (preserving your settings), same version offers <strong>Repair / Reinstall</strong> or <strong>Uninstall</strong>, and older installers warn before downgrading. Uninstalling always asks whether to <strong>Remove Everything</strong> (both folders, shortcuts, and registry keys) or keep your settings.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">Windows (NSIS + PowerShell)</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. %LOCALAPPDATA%\CorePulse</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. %LOCALAPPDATA%\io.github.kartiikstar.corepulse</div>
+            <div className="font-bold text-[#0E1D30]">Windows (StatDeck-Multi.exe)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. C:\Program Files\StatDeck</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. %LOCALAPPDATA%\io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
-              Helper: <span className="font-mono">scripts/CorePulse-Repair-Uninstall.ps1</span>
+              Helper: <span className="font-mono">scripts/StatDeck-Repair-Uninstall.ps1</span>
             </div>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">macOS (Universal DMG)</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /Applications/CorePulse.app</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/Library/Application Support/io.github.kartiikstar.corepulse</div>
+            <div className="font-bold text-[#0E1D30]">macOS (ARM64 &amp; Intel DMG)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /Applications/StatDeck.app</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/Library/Application Support/io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
               Helper: <span className="font-mono">src-tauri/scripts/uninstall-macos.sh</span>
             </div>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">Linux (.deb / .rpm / .AppImage)</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /usr/bin/CorePulse (or AppImage path)</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/.local/share/io.github.kartiikstar.corepulse</div>
+            <div className="font-bold text-[#0E1D30]">Linux (.AppImage / .deb / .rpm)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /usr/bin/statdeck (or AppImage path)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/.local/share/io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
               Helper: <span className="font-mono">src-tauri/scripts/uninstall-linux.sh</span>
             </div>
@@ -256,8 +256,8 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
       <section className="bg-white rounded-xl border border-[#DCE3EC] p-5 space-y-2 text-[12px] text-[#475569]">
         <h3 className="text-[13.5px] font-bold text-[#0E1D30]">v0.3 Native Desktop Architecture (Tauri 2 + Rust)</h3>
         <p className="leading-relaxed">
-          CorePulse v0.3 replaces the Windows-only v0.2 WPF app with a native <strong>Tauri 2 + Rust</strong> desktop engine covering{' '}
-          <strong>Windows 10/11, macOS Universal (Apple Silicon &amp; Intel), and Linux</strong>. It reads real CPU, memory, storage volumes, disk/network I/O, running processes, uptime, GPU (NVML), and battery sensors with zero simulated fallbacks in the desktop app, plus native Always-on-Top window control.
+          StatDeck v0.3 runs on a native <strong>Tauri 2 + Rust</strong> desktop engine built separately for{' '}
+          <strong>Windows 10/11 (StatDeck-Multi.exe / .msi), macOS Apple Silicon (aarch64), macOS Intel (x86_64), and Linux (.AppImage / .deb / .rpm)</strong>. It reads real CPU, memory, storage volumes, disk/network I/O, running processes, uptime, GPU (NVML), and battery sensors with zero simulated fallbacks in the desktop app, plus native Always-on-Top window control.
         </p>
       </section>
 
@@ -266,7 +266,7 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
         <div className="space-y-1.5">
           <h3 className="text-[13.5px] font-bold text-[#0E1D30]">Code Signing Status (SignPath Foundation)</h3>
           <p className="leading-relaxed">
-            CorePulse applied to <strong>SignPath Foundation</strong> for free open-source code signing, but the first application was declined because the project is brand-new and does not yet have enough active users. Once the community grows, the project will <strong>re-apply</strong>. In the meantime, always verify the published SHA-256 checksum on GitHub Releases before running unsigned builds.
+            StatDeck applied to <strong>SignPath Foundation</strong> for free open-source code signing, but the first application was declined because the project is brand-new and does not yet have enough active users. Once the community grows, the project will <strong>re-apply</strong>. In the meantime, always verify the published SHA-256 checksum on GitHub Releases before running unsigned builds.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -280,13 +280,13 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
       {/* Community Support & GitHub Star Banner */}
       <section className="rounded-xl border border-[#C9DDF8] bg-[#F0F6FE] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1 max-w-2xl">
-          <h3 className="text-[14px] font-bold text-[#0E1D30]">Enjoying CorePulse? Share It &amp; Give It a Star!</h3>
+          <h3 className="text-[14px] font-bold text-[#0E1D30]">Enjoying StatDeck? Share It &amp; Give It a Star!</h3>
           <p className="text-[12px] text-[#475569] leading-relaxed">
-            Sharing this project and starring it on GitHub helps real people discover it, helps CorePulse qualify for free <strong>SignPath code signing</strong>, and supports ongoing improvements across Windows, macOS, and Linux.
+            Sharing this project and starring it on GitHub helps real people discover it, helps StatDeck qualify for free <strong>SignPath code signing</strong>, and supports ongoing improvements across Windows, macOS, and Linux.
           </p>
         </div>
         <a
-          href="https://github.com/Kartiik-Star/CorePulse"
+          href="https://github.com/Kartiik-Star/StatDeck"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0E1D30] text-white text-[12px] font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"

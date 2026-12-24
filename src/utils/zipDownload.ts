@@ -38,7 +38,7 @@ export function triggerSafeBlobDownload(blob: Blob, filename: string): void {
 }
 
 /**
- * Builds CorePulse-Skins-Website.zip 100% in browser memory from the bundled
+ * Builds StatDeck-Skins-Website.zip 100% in browser memory from the bundled
  * skin-site source files — zero HTTP .zip fetch that proxies can intercept.
  */
 export async function buildSkinSiteZipBuffer(): Promise<ArrayBuffer> {
@@ -55,14 +55,14 @@ export async function buildSkinSiteZipBuffer(): Promise<ArrayBuffer> {
     platform: 'DOS',
   });
   if (!isValidZipBytes(new Uint8Array(buf))) {
-    throw new Error('Generated CorePulse-Skins-Website.zip failed PKZIP header check.');
+    throw new Error('Generated StatDeck-Skins-Website.zip failed PKZIP header check.');
   }
   return buf;
 }
 
 export async function downloadSkinSiteZip(): Promise<number> {
   const buf = await buildSkinSiteZipBuffer();
-  triggerSafeBlobDownload(new Blob([buf], { type: 'application/zip' }), 'CorePulse-Skins-Website.zip');
+  triggerSafeBlobDownload(new Blob([buf], { type: 'application/zip' }), 'StatDeck-Skins-Website.zip');
   return buf.byteLength;
 }
 

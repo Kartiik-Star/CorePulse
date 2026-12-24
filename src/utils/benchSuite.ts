@@ -1,6 +1,6 @@
 import type { AccentThemeId, HardwareSnapshot, StressTierId, SystemVerdict } from '../types';
 
-export const CPU_SCORES_STORAGE_KEY = 'corepulse.v2.cpuScores';
+export const CPU_SCORES_STORAGE_KEY = 'statdeck.v2.cpuScores';
 
 export interface AccentThemeConfig {
   id: AccentThemeId;
@@ -104,7 +104,7 @@ export interface CpuScoreRecord {
   efficiencyPtsPerW?: number;
 }
 
-export const GPU_SCORES_STORAGE_KEY = 'corepulse.v2.gpuScores';
+export const GPU_SCORES_STORAGE_KEY = 'statdeck.v2.gpuScores';
 
 export interface GpuReferenceScore {
   id: string;

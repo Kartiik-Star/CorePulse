@@ -1,16 +1,16 @@
-// CorePulse Skins Site Configuration
-// Edit these values before pushing to your GitHub Pages repo (e.g., CorePulse-Skins).
+// StatDeck Skins Site Configuration
+// Edit these values before pushing to your GitHub Pages repo (e.g., StatDeck-Skins).
 // SECURITY NOTE: Never put a real plaintext admin password inside client-side JS!
 // Use worker.js (Cloudflare Worker) for true server-side secret-link + password moderation.
 
 export const SITE_CONFIG = {
-  siteTitle: 'CorePulse Skins',
-  siteTagline: 'Create, customize, download & share .cpskin.json overlays for Windows, macOS & Linux.',
-  mainAppRepo: 'https://github.com/Kartiik-Star/CorePulse',
-  demoRepo: 'https://github.com/Kartiik-Star/CorePulse-Demo',
-  demoSiteUrl: 'https://kartiik-star.github.io/CorePulse-Demo/',
-  skinsRepo: 'https://github.com/Kartiik-Star/CorePulse-Skins',
-  skinsSiteUrl: 'https://kartiik-star.github.io/CorePulse-Skins/',
+  siteTitle: 'StatDeck Skins',
+  siteTagline: 'Create, customize, download & share .sdskin.json overlays for Windows, macOS & Linux.',
+  mainAppRepo: 'https://github.com/Kartiik-Star/StatDeck',
+  demoRepo: 'https://github.com/Kartiik-Star/StatDeck-Demo',
+  demoSiteUrl: 'https://kartiik-star.github.io/StatDeck-Demo/',
+  skinsRepo: 'https://github.com/Kartiik-Star/StatDeck-Skins',
+  skinsSiteUrl: 'https://kartiik-star.github.io/StatDeck-Skins/',
 
   // Optional: URL of your deployed Cloudflare Worker (from worker.js) for live public submissions
   // and true server-side password-protected moderation. Leave empty for GitHub Issue + local queue mode.

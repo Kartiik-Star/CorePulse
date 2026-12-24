@@ -59,9 +59,9 @@ export function evaluateInstallDecision(
   if (!inst) {
     return {
       kind: 'fresh-install',
-      headline: `Ready to Install CorePulse v${pkg}`,
+      headline: `Ready to Install StatDeck v${pkg}`,
       subtext: 'Clean 2-folder setup · Read-only native hardware sensors · Zero telemetry.',
-      primaryButtonLabel: `Install CorePulse v${pkg}`,
+      primaryButtonLabel: `Install StatDeck v${pkg}`,
       tone: 'blue',
       keepsSettingsByDefault: true,
     };
@@ -71,9 +71,9 @@ export function evaluateInstallDecision(
   if (cmp === 1) {
     return {
       kind: 'update-available',
-      headline: `Update Available — Should CorePulse Update?`,
+      headline: `Update Available — Should StatDeck Update?`,
       subtext: `Installed v${inst} → New v${pkg}. Your saved settings, overlay layouts, and skins in Folder 2 will be kept.`,
-      primaryButtonLabel: `Update CorePulse (v${inst} → v${pkg})`,
+      primaryButtonLabel: `Update StatDeck (v${inst} → v${pkg})`,
       tone: 'green',
       keepsSettingsByDefault: true,
     };
@@ -90,7 +90,7 @@ export function evaluateInstallDecision(
   }
   return {
     kind: 'repair',
-    headline: `CorePulse v${inst} Is Already Installed`,
+    headline: `StatDeck v${inst} Is Already Installed`,
     subtext: 'Run Repair / Reinstall to restore app files and clear cache without losing your saved settings or skins.',
     primaryButtonLabel: `Repair / Reinstall v${pkg}`,
     tone: 'blue',

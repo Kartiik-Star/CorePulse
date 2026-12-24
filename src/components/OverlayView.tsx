@@ -25,7 +25,7 @@ import type {
 } from '../types';
 import { OVERLAY_THEMES, parseOverlayPreset, serializeOverlayPreset } from '../utils/benchmark';
 import { COLOR_SWATCHES, DEFAULT_OVERLAY_ITEMS, formatTemperature, getThermalVisual, selectVisibleGpus } from '../utils/telemetry';
-import type { CorePulseSkin } from '../utils/overlaySkins';
+import type { StatDeckSkin } from '../utils/overlaySkins';
 import { SkinStudioPanel } from './SkinStudioPanel';
 
 function hexToRgbTriplet(hex: string): string {
@@ -156,7 +156,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
   const stageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [activeSkin, setActiveSkin] = useState<CorePulseSkin | null>(null);
+  const [activeSkin, setActiveSkin] = useState<StatDeckSkin | null>(null);
   const dragOffsetRef = useRef({ x: 0, y: 0 });
 
   const items = { ...DEFAULT_OVERLAY_ITEMS, ...(settings.overlayItems ?? {}) };
@@ -176,7 +176,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
   const visibleGpus = selectVisibleGpus(snapshot.gpus, settings.gpuDisplayMode);
   const primaryGpu = visibleGpus[0] ?? null;
 
-  const handleApplySkin = (skin: CorePulseSkin | null) => {
+  const handleApplySkin = (skin: StatDeckSkin | null) => {
     setActiveSkin(skin);
     if (skin) {
       const nextPatch: Partial<AppSettings> = {
@@ -260,7 +260,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `corepulse-overlay-${settings.overlayTheme}.json`;
+    a.download = `statdeck-overlay-${settings.overlayTheme}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -476,7 +476,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
               <span className="text-[10.5px] font-mono font-semibold text-[#15803D]">Default · Included</span>
             </div>
             <p className="mt-1.5 text-[11.5px] text-[#475569] leading-relaxed">
-              Ships inside CorePulse — <strong>no external download needed</strong>. Renders as a borderless always-on-top bar, Pro Grid Deck, or phone/second-screen LAN HUD with zero DLL injection.
+              Ships inside StatDeck — <strong>no external download needed</strong>. Renders as a borderless always-on-top bar, Pro Grid Deck, or phone/second-screen LAN HUD with zero DLL injection.
             </p>
           </button>
 
@@ -500,7 +500,7 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
               <span className="text-[10.5px] font-mono font-semibold text-[#B45309]">Separate Download</span>
             </div>
             <p className="mt-1.5 text-[11.5px] text-[#475569] leading-relaxed">
-              For exclusive-fullscreen DX12/Vulkan injection, <strong>RivaTuner Statistics Server (RTSS)</strong> must be downloaded separately from Guru3D (cannot be legally bundled inside CorePulse).
+              For exclusive-fullscreen DX12/Vulkan injection, <strong>RivaTuner Statistics Server (RTSS)</strong> must be downloaded separately from Guru3D (cannot be legally bundled inside StatDeck).
             </p>
           </button>
         </div>

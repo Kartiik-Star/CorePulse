@@ -93,7 +93,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   christmas: { ...DEFAULT_CHRISTMAS_CONFIG },
 };
 
-export const SETTINGS_STORAGE_KEY = 'corepulse.settings.v2';
+export const SETTINGS_STORAGE_KEY = 'statdeck.settings.v2';
 
 export const COLOR_SWATCHES = [
   { name: 'Ice White', hex: '#F1F5F9' },
@@ -1040,7 +1040,7 @@ export function getSystemSpecs(presetId: HardwarePresetId, isAdmin: boolean, saf
 
 export function formatSpecsForClipboard(specs: SystemSpecInfo): string {
   return [
-    'CorePulse v0.3 System Specification Report',
+    'StatDeck v0.3 System Specification Report',
     '----------------------------------------',
     `OS:              ${specs.osName} (${specs.osBuild})`,
     `Architecture:    ${specs.architecture}`,
@@ -1073,7 +1073,7 @@ export function formatSpecsForClipboard(specs: SystemSpecInfo): string {
 
 export function loadSettings(): AppSettings {
   try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? window.localStorage.getItem('corepulse.settings.v1');
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? window.localStorage.getItem('statdeck.settings.v1');
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     const validPreset = parsed.presetId && parsed.presetId in HARDWARE_PRESETS ? parsed.presetId : DEFAULT_SETTINGS.presetId;

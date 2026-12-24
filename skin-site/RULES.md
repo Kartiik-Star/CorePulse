@@ -1,8 +1,8 @@
-# CorePulse Skins — Community Submission Rules
+# StatDeck Skins — Community Submission Rules
 
-To keep **CorePulse Skins** clean, safe, welcoming, and family-friendly for gamers, creators, and everyday PC users of all ages, every skin submitted to the public gallery must follow these rules.
+To keep **StatDeck Skins** clean, safe, welcoming, and family-friendly for gamers, creators, and everyday PC users of all ages, every skin submitted to the public gallery must follow these rules.
 
-> **Personal use:** You can always download your own `.cpskin.json` file directly for personal use on your PC without waiting for approval. These rules apply to skins submitted to the **public gallery**.
+> **Personal use:** You can always download your own `.sdskin.json` file directly for personal use on your PC without waiting for approval. These rules apply to skins submitted to the **public gallery**.
 
 ---
 
@@ -11,9 +11,9 @@ To keep **CorePulse Skins** clean, safe, welcoming, and family-friendly for game
 1. **No NSFW or Explicit Content** — No nudity, sexually explicit, suggestive, graphic violence, gore, or adult-only themes, titles, or descriptions.
 2. **No Weird / Suggestive Anime or Fetish Themes** — Clean minimal or gaming-inspired colors are welcome; overly suggestive, creepy, or inappropriate anime/waifu/fetish themes will not be approved.
 3. **No Racism, Hate Speech, or Slurs** — Zero tolerance for racism, sexism, homophobia, discrimination, slurs, harassment, extremist symbols, or derogatory names/descriptions.
-4. **No Spam, Scams, or Impersonation** — Do not include ads, referral/promo links, phishing URLs, or pretend to be the CorePulse team or another creator.
+4. **No Spam, Scams, or Impersonation** — Do not include ads, referral/promo links, phishing URLs, or pretend to be the StatDeck team or another creator.
 5. **No Offensive Names or Descriptions** — Keep skin names, author handles, HUD headers, and descriptions respectful and readable.
-6. **Pure Declarative `.cpskin.json` Only** — No JavaScript, HTML, external image links, or non-skin payloads. Submissions must pass validation using the CorePulse skin format.
+6. **Pure Declarative `.sdskin.json` Only** — No JavaScript, HTML, external image links, or non-skin payloads. Submissions must pass validation using the StatDeck skin format.
 
 ---
 
@@ -32,4 +32,4 @@ Submissions are moderated directly through **GitHub Issues** so only the reposit
 
 ## Zero Data Collection
 
-CorePulse Skins collects **no analytics, cookies, or tracking data**. Only the skin JSON and creator name you voluntarily post in a GitHub Issue are visible on GitHub.
+StatDeck Skins collects **no analytics, cookies, or tracking data**. Only the skin JSON and creator name you voluntarily post in a GitHub Issue are visible on GitHub.

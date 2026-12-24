@@ -45,7 +45,7 @@ export function FullTestExtras({
         browserResult,
         ioSnapshot,
       });
-      onNotice('Exported watermark-free PDF report with CorePulse logo.');
+      onNotice('Exported watermark-free PDF report with StatDeck logo.');
     } catch {
       onNotice('Could not export PDF report in this browser.');
     }

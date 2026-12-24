@@ -7,8 +7,8 @@ import {
   STARTER_COMMUNITY_SKINS,
 } from './skins.js';
 
-const PENDING_KEY = 'corepulse.skins.pending';
-const APPROVED_KEY = 'corepulse.skins.approvedLocal';
+const PENDING_KEY = 'statdeck.skins.pending';
+const APPROVED_KEY = 'statdeck.skins.approvedLocal';
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 const MOCK_TELEMETRY = {
@@ -84,19 +84,19 @@ function fontStack(fam) {
 
 function sanitizeSkin(input) {
   if (!input || typeof input !== 'object') return null;
-  if (input.format && input.format !== 'corepulse-skin') return null;
+  if (input.format && input.format !== 'statdeck-skin') return null;
   const s = (v, fb, max) => (typeof v === 'string' ? v.replace(/[<>"'`]/g, '').trim().slice(0, max) || fb : fb);
   const h = (v, fb) => (typeof v === 'string' && HEX_RE.test(v) ? v.toUpperCase() : fb);
   return {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: s(input.id, `skin-${Date.now().toString(36)}`, 48).toLowerCase().replace(/[^a-z0-9-_]/g, '-'),
     name: s(input.name, 'Custom Skin', 40),
     author: s(input.author, 'Community Creator', 40),
     version: s(input.version, '1.0.0', 16),
     category: s(input.category, 'Gaming', 24),
-    description: s(input.description, 'Custom CorePulse overlay skin.', 160),
-    headerTitle: s(input.headerTitle, 'COREPULSE', 22),
+    description: s(input.description, 'Custom StatDeck overlay skin.', 160),
+    headerTitle: s(input.headerTitle, 'STATDECK', 22),
     layout: ['stacked', 'bar', 'compact', 'graph', 'pill', 'grid', 'ticker'].includes(input.layout) ? input.layout : 'grid',
     fontFamily: ['mono', 'system-mono', 'sans'].includes(input.fontFamily) ? input.fontFamily : 'mono',
     fontScale: ['compact', 'standard', 'large'].includes(input.fontScale) ? input.fontScale : 'standard',
@@ -120,15 +120,15 @@ function sanitizeSkin(input) {
 
 function downloadSkin(skin) {
   const clean = sanitizeSkin(skin);
-  const slug = clean.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'corepulse-skin';
+  const slug = clean.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'statdeck-skin';
   const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${slug}.cpskin.json`;
+  a.download = `${slug}.sdskin.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast(`Downloaded ${slug}.cpskin.json`);
+  showToast(`Downloaded ${slug}.sdskin.json`);
 }
 
 function loadLocalArray(key) {
@@ -314,7 +314,7 @@ function renderCardGrid(container, list, isPending = false) {
 async function renderGallery() {
   const all = await getApprovedSkins();
   const filtered = galleryCategory === 'All' ? all : all.filter((s) => (s.category || '').toLowerCase() === galleryCategory.toLowerCase());
-  document.getElementById('galleryCount').textContent = `${filtered.length} approved skins · Ready to download & import into CorePulse v0.3.`;
+  document.getElementById('galleryCount').textContent = `${filtered.length} approved skins · Ready to download & import into StatDeck v0.3.`;
   renderCardGrid(document.getElementById('galleryGrid'), filtered, false);
 }
 
@@ -369,13 +369,13 @@ function renderStageHud() {
     `**Skin Name:** ${currentSkin.name}`,
     `**Author:** ${currentSkin.author}`,
     `**Category:** ${currentSkin.category || 'Custom'}`,
-    `**Description:** ${currentSkin.description || 'Custom CorePulse overlay skin.'}`,
+    `**Description:** ${currentSkin.description || 'Custom StatDeck overlay skin.'}`,
     '',
     '### Community Rules Confirmation',
     '- [x] No NSFW, explicit, suggestive, or inappropriate/weird anime themes.',
     '- [x] No racism, hate speech, slurs, harassment, or offensive names/titles.',
     '- [x] No spam, ads, scam links, or impersonation.',
-    '- [x] Pure declarative `.cpskin.json` only (zero scripts/HTML) — MIT License.',
+    '- [x] Pure declarative `.sdskin.json` only (zero scripts/HTML) — MIT License.',
     '',
     '```json',
     jsonText,
@@ -631,9 +631,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnCopyJson').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(JSON.stringify(sanitizeSkin(currentSkin), null, 2));
-      showToast('Copied .cpskin.json to clipboard');
+      showToast('Copied .sdskin.json to clipboard');
     } catch {
-      showToast('Clipboard blocked — use Download .cpskin.json instead.');
+      showToast('Clipboard blocked — use Download .sdskin.json instead.');
     }
   });
   document.getElementById('btnImportSkin').addEventListener('click', () => document.getElementById('importInput').click());
@@ -650,7 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderStageHud();
       showToast(`Imported "${parsed.name}"`);
     } catch {
-      showToast('Invalid .cpskin.json file.');
+      showToast('Invalid .sdskin.json file.');
     }
   });
 
@@ -737,7 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* Editable Christmas Snow & Twinkling String Lights (zero dependencies) */
 function initHolidayEffects() {
-  const HOLIDAY_KEY = 'corepulse.skins.holiday';
+  const HOLIDAY_KEY = 'statdeck.skins.holiday';
   const isDec = new Date().getMonth() === 11;
   const defaults = {
     enabled: isDec,

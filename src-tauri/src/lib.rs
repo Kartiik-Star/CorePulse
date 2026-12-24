@@ -1109,7 +1109,7 @@ fn get_install_info() -> NativeInstallInfo {
 
     #[cfg(target_os = "windows")]
     let data_path = std::env::var("LOCALAPPDATA")
-        .map(|v| std::path::PathBuf::from(v).join("io.github.kartiikstar.corepulse"))
+        .map(|v| std::path::PathBuf::from(v).join("io.github.kartiikstar.statdeck"))
         .ok();
     #[cfg(target_os = "macos")]
     let data_path = std::env::var("HOME")
@@ -1117,7 +1117,7 @@ fn get_install_info() -> NativeInstallInfo {
             std::path::PathBuf::from(v)
                 .join("Library")
                 .join("Application Support")
-                .join("io.github.kartiikstar.corepulse")
+                .join("io.github.kartiikstar.statdeck")
         })
         .ok();
     #[cfg(target_os = "linux")]
@@ -1126,7 +1126,7 @@ fn get_install_info() -> NativeInstallInfo {
             std::path::PathBuf::from(v)
                 .join(".local")
                 .join("share")
-                .join("io.github.kartiikstar.corepulse")
+                .join("io.github.kartiikstar.statdeck")
         })
         .ok();
 
@@ -1158,5 +1158,5 @@ pub fn run() {
             get_install_info
         ])
         .run(tauri::generate_context!())
-        .expect("error while running CorePulse");
+        .expect("error while running StatDeck");
 }

@@ -423,7 +423,7 @@ export interface BrowserBenchResult {
   overallScore: number; // 0-10000
 }
 
-export const BROWSER_BENCH_STORAGE_KEY = 'corepulse.v2.browserBench';
+export const BROWSER_BENCH_STORAGE_KEY = 'statdeck.v2.browserBench';
 
 export function loadBrowserBenchResults(): BrowserBenchResult[] {
   try {

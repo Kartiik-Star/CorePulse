@@ -1,4 +1,4 @@
-name: Release CorePulse v0.3 Desktop
+name: Release StatDeck v0.3 Desktop
 
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --draft \
-              --title "CorePulse $TAG — Cross-Platform Release (Win · Mac · Linux)" \
+              --title "StatDeck $TAG — Cross-Platform Release (Win · Mac · Linux)" \
               --notes-file .github/RELEASE_NOTES.md
           fi
 
@@ -51,14 +51,21 @@ jobs:
       matrix:
         include:
           - platform: "windows-latest"
-            rust_targets: "x86_64-pc-windows-msvc"
+            rust_target: "x86_64-pc-windows-msvc"
             args: ""
+            cache_key: "windows-x64"
+          - platform: "macos-latest"
+            rust_target: "aarch64-apple-darwin"
+            args: "--target aarch64-apple-darwin"
+            cache_key: "macos-arm64"
           - platform: "macos-15-intel"
-            rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
-            args: "--target universal-apple-darwin"
+            rust_target: "x86_64-apple-darwin"
+            args: "--target x86_64-apple-darwin"
+            cache_key: "macos-intel"
           - platform: "ubuntu-22.04"
-            rust_targets: "x86_64-unknown-linux-gnu"
+            rust_target: "x86_64-unknown-linux-gnu"
             args: ""
+            cache_key: "linux-x64"
 
     runs-on: ${{ matrix.platform }}
 
@@ -74,12 +81,13 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust_targets }}
+          targets: ${{ matrix.rust_target }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
+          shared-key: ${{ matrix.cache_key }}
 
       - name: Install Linux WebKit dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -94,7 +102,37 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI: "true"
         with:
           tagName: ${{ needs.create-release.outputs.tag_name }}
           releaseDraft: true
           args: ${{ matrix.args }}
+
+      - name: Upload StatDeck-Multi.exe alias (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $setup = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" -File | Select-Object -First 1
+          if (-not $setup) { throw "Could not find built NSIS setup.exe in src-tauri/target/release/bundle/nsis" }
+          Copy-Item -Path $setup.FullName -Destination "StatDeck-Multi.exe" -Force
+          gh release upload "${{ needs.create-release.outputs.tag_name }}" "StatDeck-Multi.exe" --repo "${{ github.repository }}" --clobber
+          gh release upload "${{ needs.create-release.outputs.tag_name }}" "scripts/StatDeck-Repair-Uninstall.ps1" --repo "${{ github.repository }}" --clobber
+
+      - name: Upload macOS cleanup helper
+        if: matrix.platform == 'macos-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x src-tauri/scripts/uninstall-macos.sh
+          gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-macos.sh --repo "${{ github.repository }}" --clobber
+
+      - name: Upload Linux cleanup helper
+        if: matrix.platform == 'ubuntu-22.04'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x src-tauri/scripts/uninstall-linux.sh
+          gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-linux.sh --repo "${{ github.repository }}" --clobber
+

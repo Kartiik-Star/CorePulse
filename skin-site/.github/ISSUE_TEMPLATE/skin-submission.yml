@@ -1,5 +1,5 @@
 name: Skin Submission
-description: Submit a custom .cpskin.json overlay skin for the public CorePulse Skins gallery.
+description: Submit a custom .sdskin.json overlay skin for the public StatDeck Skins gallery.
 title: "[Skin Submission] "
 labels: ["skin-submission", "pending-review"]
 body:
@@ -50,8 +50,8 @@ body:
   - type: textarea
     id: skin_json
     attributes:
-      label: Validated .cpskin.json Contents
-      description: Paste the full JSON exported from the CorePulse Skin Builder.
+      label: Validated .sdskin.json Contents
+      description: Paste the full JSON exported from the StatDeck Skin Builder.
       render: json
     validations:
       required: true
@@ -67,5 +67,5 @@ body:
           required: true
         - label: No spam, ads, promo links, scams, or impersonation.
           required: true
-        - label: This is pure .cpskin.json styling data (zero scripts/HTML) and I agree it can be published under the MIT License if approved.
+        - label: This is pure .sdskin.json styling data (zero scripts/HTML) and I agree it can be published under the MIT License if approved.
           required: true

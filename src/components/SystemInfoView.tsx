@@ -104,7 +104,7 @@ export function SystemInfoView({ presetId, isAdmin, safeMode, nativeSpecs }: Sys
     const a = document.createElement('a');
     a.href = url;
     const targetSlug = nativeSpecs ? specs.platform : presetId;
-    a.download = `corepulse-specs-${targetSlug}.json`;
+    a.download = `statdeck-specs-${targetSlug}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

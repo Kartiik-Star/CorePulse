@@ -554,7 +554,7 @@ export function SettingsView({ settings, isNativeDesktop = false, onUpdateSettin
           </div>
         </div>
 
-        {/* Privacy Promise & Support CorePulse */}
+        {/* Privacy Promise & Support StatDeck */}
         <div className="sm:col-span-2 bg-[#F0F6FE] rounded-xl border border-[#C9DDF8] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5 max-w-2xl">
             <h3 className="text-[13px] font-bold text-[#0E1D30]">Zero Data Collection · Built by a Tech Lover</h3>
@@ -563,7 +563,7 @@ export function SettingsView({ settings, isNativeDesktop = false, onUpdateSettin
             </p>
           </div>
           <a
-            href="https://github.com/Kartiik-Star/CorePulse"
+            href="https://github.com/Kartiik-Star/StatDeck"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0E1D30] text-white text-[11.5px] font-semibold hover:opacity-90 whitespace-nowrap shrink-0"

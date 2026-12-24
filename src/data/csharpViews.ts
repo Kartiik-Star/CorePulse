@@ -6,12 +6,12 @@ export const CSHARP_VIEW_FILES: CSharpProjectFile[] = [
     folder: 'Views',
     name: 'DashboardWindow.xaml',
     language: 'xml',
-    description: 'Professional 1180x800 WPF workstation dashboard matching the CorePulse web app: deep-navy sidebar rail, 4-column hero KPI strip, live rolling history chart, Sensors table with CSV export, Overlay designer, System Info, and Settings.',
-    content: `<Window x:Class="CorePulse.Views.DashboardWindow"
+    description: 'Professional 1180x800 WPF workstation dashboard matching the StatDeck web app: deep-navy sidebar rail, 4-column hero KPI strip, live rolling history chart, Sensors table with CSV export, Overlay designer, System Info, and Settings.',
+    content: `<Window x:Class="StatDeck.Views.DashboardWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="CorePulse"
-        Icon="/CorePulse;component/Assets/CorePulse.ico"
+        Title="StatDeck"
+        Icon="/StatDeck;component/Assets/StatDeck.ico"
         Width="1180"
         Height="800"
         MinWidth="920"
@@ -223,9 +223,9 @@ export const CSHARP_VIEW_FILES: CSharpProjectFile[] = [
                     <!-- Brand Header -->
                     <Border DockPanel.Dock="Top" Height="64" Padding="18,0" BorderBrush="#1C314A" BorderThickness="0,0,0,1">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Image Source="/CorePulse;component/Assets/CorePulse.png" Width="32" Height="32"
+                            <Image Source="/StatDeck;component/Assets/StatDeck.png" Width="32" Height="32"
                                    RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,11,0"/>
-                            <TextBlock Text="CorePulse" Foreground="White" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+                            <TextBlock Text="StatDeck" Foreground="White" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
@@ -638,7 +638,7 @@ export const CSHARP_VIEW_FILES: CSharpProjectFile[] = [
                                     Click="ResetDefaults_Click"/>
                             <StackPanel>
                                 <TextBlock Text="Preferences" FontSize="17" FontWeight="Bold" Foreground="#0E1D30"/>
-                                <TextBlock Text="Saved portably as settings.json right beside CorePulse.exe." FontSize="11.5"
+                                <TextBlock Text="Saved portably as settings.json right beside StatDeck.exe." FontSize="11.5"
                                            Foreground="#64748B" Margin="0,2,0,0"/>
                             </StackPanel>
                         </DockPanel>
@@ -728,11 +728,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Microsoft.Win32;
-using CorePulse.Helpers;
-using CorePulse.Models;
-using CorePulse.Services;
+using StatDeck.Helpers;
+using StatDeck.Models;
+using StatDeck.Services;
 
-namespace CorePulse.Views
+namespace StatDeck.Views
 {
     public partial class DashboardWindow : Window
     {
@@ -1707,9 +1707,9 @@ namespace CorePulse.Views
             if (_history.Count == 0) return;
             SaveFileDialog dlg = new SaveFileDialog
             {
-                Title = "Export CorePulse Telemetry Log",
+                Title = "Export StatDeck Telemetry Log",
                 Filter = "CSV files (*.csv)|*.csv",
-                FileName = $"corepulse-telemetry-{DateTime.Now:yyyyMMdd-HHmm}.csv"
+                FileName = $"statdeck-telemetry-{DateTime.Now:yyyyMMdd-HHmm}.csv"
             };
             if (dlg.ShowDialog() == true)
             {
@@ -1876,12 +1876,12 @@ namespace CorePulse.Views
     folder: 'Views',
     name: 'OverlayWindow.xaml',
     language: 'xml',
-    description: 'Frameless transparent WPF desktop overlay matching the CorePulse card style with crisp labels and dynamic separators.',
-    content: `<Window x:Class="CorePulse.Views.OverlayWindow"
+    description: 'Frameless transparent WPF desktop overlay matching the StatDeck card style with crisp labels and dynamic separators.',
+    content: `<Window x:Class="StatDeck.Views.OverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None"
-        Icon="/CorePulse;component/Assets/CorePulse.ico"
+        Icon="/StatDeck;component/Assets/StatDeck.ico"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
@@ -1909,10 +1909,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using CorePulse.Helpers;
-using CorePulse.Models;
+using StatDeck.Helpers;
+using StatDeck.Models;
 
-namespace CorePulse.Views
+namespace StatDeck.Views
 {
     public partial class OverlayWindow : Window
     {
@@ -2028,7 +2028,7 @@ namespace CorePulse.Views
             {
                 MetricsPanel.Children.Add(new TextBlock
                 {
-                    Text = "CorePulse — no metrics selected", FontFamily = new FontFamily("Consolas"),
+                    Text = "StatDeck — no metrics selected", FontFamily = new FontFamily("Consolas"),
                     FontSize = 11.5, Foreground = Brushes.SlateGray
                 });
                 return;
@@ -2092,10 +2092,10 @@ namespace CorePulse.Views
     language: 'markdown',
     description: 'Build, PawnIO driver, and Windows 7-11 deployment guide.',
     content: `<p align="center">
-  <img src="Assets/CorePulse.png" width="96" alt="CorePulse Logo" />
+  <img src="Assets/StatDeck.png" width="96" alt="StatDeck Logo" />
 </p>
 
-# CorePulse — .NET Framework 4.7.2 Hardware Monitor
+# StatDeck — .NET Framework 4.7.2 Hardware Monitor
 
 A modern, workstation-grade Windows hardware monitor built with **WPF** targeting **x64 .NET Framework 4.7.2** and **LibreHardwareMonitorLib 0.9.6** (PawnIO driver backend).
 
@@ -2126,8 +2126,8 @@ Your complete portable build will be inside:
 bin\\x64\\Release\\net472\\
 \`\`\`
 
-Copy that entire folder anywhere (for example \`C:\\Tools\\CorePulse\\\`) and run \`CorePulse.exe\`.
-Settings are stored portably as \`settings.json\` right beside \`CorePulse.exe\` (nothing is written to \`%AppData%\`).
+Copy that entire folder anywhere (for example \`C:\\Tools\\StatDeck\\\`) and run \`StatDeck.exe\`.
+Settings are stored portably as \`settings.json\` right beside \`StatDeck.exe\` (nothing is written to \`%AppData%\`).
 
 ## GPU Support Matrix (Without PawnIO)
 
@@ -2137,7 +2137,7 @@ Settings are stored portably as \`settings.json\` right beside \`CorePulse.exe\`
 
 ## Optional Portable PawnIO Drop-In
 
-Download \`PawnIO_setup.exe\` once from **https://github.com/namazso/PawnIO.Setup/releases** and place it in the same folder right next to \`CorePulse.exe\`. When PawnIO is missing on a Windows 11 PC, clicking **Install PawnIO** inside CorePulse launches your local \`PawnIO_setup.exe\` directly (otherwise it opens the official GitHub releases page).
+Download \`PawnIO_setup.exe\` once from **https://github.com/namazso/PawnIO.Setup/releases** and place it in the same folder right next to \`StatDeck.exe\`. When PawnIO is missing on a Windows 11 PC, clicking **Install PawnIO** inside StatDeck launches your local \`PawnIO_setup.exe\` directly (otherwise it opens the official GitHub releases page).
 
 ## Code Signing Policy
 

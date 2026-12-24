@@ -2,9 +2,9 @@ import type { CSharpProjectFile } from '../types';
 
 export const CSHARP_CORE_FILES: CSharpProjectFile[] = [
   {
-    path: 'CorePulse.csproj',
+    path: 'StatDeck.csproj',
     folder: 'Root',
-    name: 'CorePulse.csproj',
+    name: 'StatDeck.csproj',
     language: 'xml',
     description: 'SDK-style .NET Framework 4.7.2 WPF + WinForms project targeting x64 for PawnIO compatibility.',
     content: `<Project Sdk="Microsoft.NET.Sdk">
@@ -18,19 +18,19 @@ export const CSHARP_CORE_FILES: CSharpProjectFile[] = [
     <Platforms>x64</Platforms>
     <Prefer32Bit>false</Prefer32Bit>
     <LangVersion>7.3</LangVersion>
-    <AssemblyName>CorePulse</AssemblyName>
-    <RootNamespace>CorePulse</RootNamespace>
+    <AssemblyName>StatDeck</AssemblyName>
+    <RootNamespace>StatDeck</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\\CorePulse.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\\StatDeck.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Version>0.3.0</Version>
-    <Authors>CorePulse</Authors>
+    <Authors>StatDeck</Authors>
     <Description>Lightweight Core Temp-inspired hardware monitor for Windows 7 through Windows 11.</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\\CorePulse.ico" />
-    <Resource Include="Assets\\CorePulse.png" />
+    <Resource Include="Assets\\StatDeck.ico" />
+    <Resource Include="Assets\\StatDeck.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,7 +52,7 @@ export const CSHARP_CORE_FILES: CSharpProjectFile[] = [
     description: 'PerMonitorV2 DPI awareness with asInvoker default and graceful in-app UAC restart.',
     content: `<?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="0.3.0.0" name="CorePulse.app" />
+  <assemblyIdentity version="0.3.0.0" name="StatDeck.app" />
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
@@ -86,7 +86,7 @@ export const CSHARP_CORE_FILES: CSharpProjectFile[] = [
     name: 'App.xaml',
     language: 'xml',
     description: 'WPF application entry with explicit shutdown mode for clean tray lifecycle.',
-    content: `<Application x:Class="CorePulse.App"
+    content: `<Application x:Class="StatDeck.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
@@ -105,13 +105,13 @@ export const CSHARP_CORE_FILES: CSharpProjectFile[] = [
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Windows;
-using CorePulse.Models;
-using CorePulse.Services;
-using CorePulse.Views;
+using StatDeck.Models;
+using StatDeck.Services;
+using StatDeck.Views;
 using WpfApp = System.Windows.Application;
 using WpfMessageBox = System.Windows.MessageBox;
 
-namespace CorePulse
+namespace StatDeck
 {
     public partial class App : WpfApp
     {
@@ -275,7 +275,7 @@ namespace CorePulse
         {
             WpfMessageBox.Show(
                 "An unexpected error occurred:\\n" + e.Exception.Message,
-                "CorePulse",
+                "StatDeck",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             e.Handled = true;
@@ -294,10 +294,10 @@ namespace CorePulse
     folder: 'Models',
     name: 'AppSettings.cs',
     language: 'csharp',
-    description: 'DataContract settings model persisted to %AppData%\\CorePulse\\settings.json with zero external packages.',
+    description: 'DataContract settings model persisted to %AppData%\\StatDeck\\settings.json with zero external packages.',
     content: `using System.Runtime.Serialization;
 
-namespace CorePulse.Models
+namespace StatDeck.Models
 {
     public enum TemperatureUnit
     {
@@ -399,7 +399,7 @@ namespace CorePulse.Models
     content: `using System;
 using System.Collections.Generic;
 
-namespace CorePulse.Models
+namespace StatDeck.Models
 {
     public sealed class StatTracker
     {
@@ -497,9 +497,9 @@ namespace CorePulse.Models
     content: `using System;
 using System.IO;
 using System.Runtime.Serialization.Json;
-using CorePulse.Models;
+using StatDeck.Models;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class SettingsService
     {
@@ -507,7 +507,7 @@ namespace CorePulse.Services
 
         public SettingsService()
         {
-            // Portable mode: save settings.json right next to CorePulse.exe
+            // Portable mode: save settings.json right next to StatDeck.exe
             string dir = AppDomain.CurrentDomain.BaseDirectory;
             Directory.CreateDirectory(dir);
             _filePath = Path.Combine(dir, "settings.json");
@@ -566,10 +566,10 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Threading;
-using CorePulse.Models;
+using StatDeck.Models;
 using LibreHardwareMonitor.Hardware;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class UpdateVisitor : IVisitor
     {
@@ -705,7 +705,7 @@ namespace CorePulse.Services
             HardwareSnapshot snapshot = new HardwareSnapshot();
             bool isAdmin = App.IsAdministrator();
             StringBuilder debug = new StringBuilder();
-            debug.AppendLine($"CorePulse Sensor Log · {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            debug.AppendLine($"StatDeck Sensor Log · {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             debug.AppendLine($"Admin: {isAdmin} · OS: {Environment.OSVersion}");
             if (!string.IsNullOrEmpty(_openError))
             {
@@ -774,7 +774,7 @@ namespace CorePulse.Services
                 else
                 {
                     snapshot.MissingPawnIoDriver = true;
-                    snapshot.DiagnosticMessage = "Running as Administrator, but 0 CPU temperature sensors were returned. Click Install PawnIO (required for LibreHardwareMonitorLib 0.9.6 CPU temps/watts on Windows 11), or check Core Isolation / Memory Integrity, then restart CorePulse.";
+                    snapshot.DiagnosticMessage = "Running as Administrator, but 0 CPU temperature sensors were returned. Click Install PawnIO (required for LibreHardwareMonitorLib 0.9.6 CPU temps/watts on Windows 11), or check Core Isolation / Memory Integrity, then restart StatDeck.";
                 }
             }
 
@@ -1052,9 +1052,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using CorePulse.Models;
+using StatDeck.Models;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class NativeNvmlService : IDisposable
     {
@@ -1224,9 +1224,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Management;
 using System.Text;
-using CorePulse.Models;
+using StatDeck.Models;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class NativeGpuFallbackService : IDisposable
     {
@@ -1558,7 +1558,7 @@ namespace CorePulse.Services
     content: `using System;
 using System.IO.MemoryMappedFiles;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class RtssReaderService
     {
@@ -1626,7 +1626,7 @@ using System.Collections.Generic;
 using System.Management;
 using System.Threading.Tasks;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class SystemInfoService
     {
@@ -1675,18 +1675,18 @@ namespace CorePulse.Services
     folder: 'Services',
     name: 'TrayIconService.cs',
     language: 'csharp',
-    description: 'WinForms NotifyIcon integration using the embedded CorePulse.ico icon and click-through unlock safety.',
+    description: 'WinForms NotifyIcon integration using the embedded StatDeck.ico icon and click-through unlock safety.',
     content: `using System;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Windows.Resources;
-using CorePulse.Helpers;
-using CorePulse.Models;
+using StatDeck.Helpers;
+using StatDeck.Models;
 using WinForms = System.Windows.Forms;
 using WpfApp = System.Windows.Application;
 
-namespace CorePulse.Services
+namespace StatDeck.Services
 {
     public sealed class TrayIconService : IDisposable
     {
@@ -1706,24 +1706,24 @@ namespace CorePulse.Services
             menu.Items.Add("Unlock Click-Through", null, (s, e) => onUnlockOverlay?.Invoke());
             menu.Items.Add("Reset Min/Max/Avg", null, (s, e) => onResetStats?.Invoke());
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            menu.Items.Add("Exit CorePulse", null, (s, e) => onExit?.Invoke());
+            menu.Items.Add("Exit StatDeck", null, (s, e) => onExit?.Invoke());
 
-            _customIcon = LoadCorePulseIcon();
+            _customIcon = LoadStatDeckIcon();
             _notifyIcon = new WinForms.NotifyIcon
             {
                 Icon = _customIcon ?? SystemIcons.Application,
-                Text = "CorePulse Hardware Monitor",
+                Text = "StatDeck Hardware Monitor",
                 ContextMenuStrip = menu,
                 Visible = true
             };
             _notifyIcon.DoubleClick += (s, e) => onOpenDashboard?.Invoke();
         }
 
-        private static Icon LoadCorePulseIcon()
+        private static Icon LoadStatDeckIcon()
         {
             try
             {
-                Uri iconUri = new Uri("pack://application:,,,/Assets/CorePulse.ico", UriKind.Absolute);
+                Uri iconUri = new Uri("pack://application:,,,/Assets/StatDeck.ico", UriKind.Absolute);
                 StreamResourceInfo resource = WpfApp.GetResourceStream(iconUri);
                 if (resource != null)
                 {
@@ -1758,7 +1758,7 @@ namespace CorePulse.Services
         {
             if (snapshot?.CpuPackageTempC == null) return;
             string temp = ThermalColorHelper.FormatTemp(snapshot.CpuPackageTempC.Value, settings.Unit);
-            string text = $"CorePulse · CPU {temp}";
+            string text = $"StatDeck · CPU {temp}";
             _notifyIcon.Text = text.Length > 63 ? text.Substring(0, 63) : text;
         }
 
@@ -1779,9 +1779,9 @@ namespace CorePulse.Services
     description: 'Unit conversion and dynamic thermal color mapping for dashboard cards and overlay.',
     content: `using System;
 using System.Windows.Media;
-using CorePulse.Models;
+using StatDeck.Models;
 
-namespace CorePulse.Helpers
+namespace StatDeck.Helpers
 {
     public static class ThermalColorHelper
     {

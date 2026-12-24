@@ -215,7 +215,7 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
 
   const handleExportReport = () => {
     const report = {
-      app: 'CorePulse v0.3',
+      app: 'StatDeck v0.3',
       exportedAt: new Date().toISOString(),
       presetId: snapshot.presetId,
       tier: tierId,
@@ -234,7 +234,7 @@ export function StressTestPanel({ snapshot, settings, accentHex, onNotice }: Str
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `corepulse-stress-${profile}-${Date.now()}.json`;
+    a.download = `statdeck-stress-${profile}-${Date.now()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -48,9 +48,9 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
   const installedVer = activeScenario.installedVer;
   const decision = evaluateInstallDecision(packageVersion, installedVer);
 
-  const appFolder = nativeInfo?.appFolder ?? '%LOCALAPPDATA%\\CorePulse';
+  const appFolder = nativeInfo?.appFolder ?? 'C:\\Program Files\\StatDeck';
   const appSize = nativeInfo?.appSizeLabel ?? (scenario === 'fresh' ? 'Not created' : '18.4 MB');
-  const dataFolder = nativeInfo?.dataFolder ?? '%LOCALAPPDATA%\\io.github.kartiikstar.corepulse';
+  const dataFolder = nativeInfo?.dataFolder ?? '%LOCALAPPDATA%\\io.github.kartiikstar.statdeck';
   const dataSize = nativeInfo?.dataSizeLabel ?? (scenario === 'fresh' ? 'Not created' : '4.2 MB');
 
   const toneStyles =
@@ -63,7 +63,7 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
   const handlePrimaryAction = () => {
     if (scenario === 'update') {
       setStatusMessage(
-        'Update ready: CorePulse v0.2.0 would be cleanly replaced with v0.3.0 while keeping your saved settings & skins in Folder 2.',
+        'Update ready: StatDeck v0.2.0 would be cleanly replaced with v0.3.0 while keeping your saved settings & skins in Folder 2.',
       );
     } else if (scenario === 'repair') {
       setStatusMessage(
@@ -73,7 +73,7 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
       setStatusMessage('Downgrade confirmed only when explicitly accepted. Keeping v0.4.0 is recommended by default.');
     } else {
       setStatusMessage(
-        'Fresh install preview: CorePulse v0.3.0 writes strictly to the 2 folders listed above — nothing scattered elsewhere.',
+        'Fresh install preview: StatDeck v0.3.0 writes strictly to the 2 folders listed above — nothing scattered elsewhere.',
       );
     }
   };
@@ -95,24 +95,24 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0E1D30]/55 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="CorePulse Setup, Update, Repair and Uninstall"
+      aria-label="StatDeck Setup, Update, Repair and Uninstall"
       onClick={onClose}
     >
       <div
         className="w-full max-w-[780px] rounded-[18px] overflow-hidden bg-[#F4F6FA] border border-[#CBD5E1] shadow-[0_28px_80px_-20px_rgba(14,29,48,0.5)] flex flex-col md:flex-row"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Left Deep Navy Rail matching CorePulse's exact desktop UI */}
+        {/* Left Deep Navy Rail matching StatDeck's exact desktop UI */}
         <div className="md:w-[230px] shrink-0 bg-[#0E1D30] text-white p-6 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
               <img
-                src="./assets/corepulse/CorePulse.png"
-                alt="CorePulse icon"
+                src="./assets/statdeck/StatDeck.png"
+                alt="StatDeck icon"
                 className="w-9 h-9 rounded-[9px] shrink-0 object-cover"
               />
               <div>
-                <div className="text-[18px] font-bold leading-tight tracking-tight">CorePulse</div>
+                <div className="text-[18px] font-bold leading-tight tracking-tight">StatDeck</div>
                 <div className="text-[11px] font-mono text-[#7FB3F5]">v{packageVersion} Setup</div>
               </div>
             </div>
@@ -151,7 +151,7 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
             <div>
               <h2 className="text-[17px] font-bold text-[#0E1D30]">Custom Setup, Update &amp; Repair</h2>
               <p className="text-[11.5px] text-[#64748B]">
-                Preview every installer state — matches the modern Windows setup utility (<code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">scripts/CorePulse-Repair-Uninstall.ps1</code>).
+                Preview every installer state of <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">StatDeck-Multi.exe</code> &amp; <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">StatDeck-Repair-Uninstall.ps1</code>.
               </p>
             </div>
             <button
@@ -195,7 +195,7 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-950 flex items-start gap-2.5">
               <AlertTriangle className="w-4.5 h-4.5 text-[#B91C1C] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-0.5">
-                <div className="text-[13px] font-bold">Uninstall CorePulse v{installedVer}</div>
+                <div className="text-[13px] font-bold">Uninstall StatDeck v{installedVer}</div>
                 <div className="text-[11.5px] text-red-900/85">
                   Choose whether to delete <strong>EVERYTHING</strong> (both folders, shortcuts &amp; registry keys) or keep your settings &amp; skins.
                 </div>

@@ -19,7 +19,7 @@ async function loadLogoDataUrl(): Promise<string | null> {
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
       img.onerror = () => reject(new Error('logo load failed'));
-      img.src = './assets/corepulse/CorePulse.png';
+      img.src = './assets/statdeck/StatDeck.png';
     });
     const canvas = document.createElement('canvas');
     canvas.width = 160;
@@ -34,7 +34,7 @@ async function loadLogoDataUrl(): Promise<string | null> {
 }
 
 /**
- * Generates a crisp, watermark-free PDF benchmark report with the visible CorePulse logo.
+ * Generates a crisp, watermark-free PDF benchmark report with the visible StatDeck logo.
  * Runs 100% locally in the browser — zero data leaves the user's device.
  */
 export async function exportBenchmarkPdfReport(input: PdfReportInput): Promise<void> {
@@ -63,7 +63,7 @@ export async function exportBenchmarkPdfReport(input: PdfReportInput): Promise<v
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text('CorePulse Hardware Report', margin + 25, y + 10.5);
+  doc.text('StatDeck Hardware Report', margin + 25, y + 10.5);
 
   doc.setTextColor(175, 195, 220);
   doc.setFont('helvetica', 'normal');
@@ -297,12 +297,12 @@ export async function exportBenchmarkPdfReport(input: PdfReportInput): Promise<v
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'CorePulse v0.3 · Free & Open Source (MIT License, Copyright 2026 Kartiik) · github.com/Kartiik-Star/CorePulse',
+    'StatDeck v0.3 · Free & Open Source (MIT License, Copyright 2026 Kartiik) · github.com/Kartiik-Star/StatDeck',
     margin,
     286,
   );
   doc.text('Deterministic Algorithm · No AI · Zero Tracking', pageW - margin, 286, { align: 'right' });
 
   const dateSlug = new Date().toISOString().slice(0, 10);
-  doc.save(`CorePulse-v0.3-Report-${dateSlug}.pdf`);
+  doc.save(`StatDeck-v0.3-Report-${dateSlug}.pdf`);
 }

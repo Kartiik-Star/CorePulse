@@ -1,28 +1,46 @@
 #!/usr/bin/env bash
-# CorePulse v0.3 — macOS Clean Uninstall (2 Folders Only)
+# StatDeck v0.3 — macOS Clean Uninstall & Repair Helper (2 Folders Only)
 set -e
 
-APP_DIR="/Applications/CorePulse.app"
-DATA_DIR="$HOME/Library/Application Support/io.github.kartiikstar.corepulse"
-CACHE_DIR="$HOME/Library/Caches/io.github.kartiikstar.corepulse"
-PREFS_FILE="$HOME/Library/Preferences/io.github.kartiikstar.corepulse.plist"
+APP_DIR="/Applications/StatDeck.app"
+DATA_DIR="$HOME/Library/Application Support/io.github.kartiikstar.statdeck"
+CACHE_DIR="$HOME/Library/Caches/io.github.kartiikstar.statdeck"
+PREFS_FILE="$HOME/Library/Preferences/io.github.kartiikstar.statdeck.plist"
 
-echo "CorePulse v0.3 Uninstaller (2-folder layout)"
+echo "=================================================="
+echo "  StatDeck v0.3 — macOS Manager (2 Folders Only)"
+echo "=================================================="
 echo "  1. App Bundle: $APP_DIR"
 echo "  2. App Data:   $DATA_DIR"
 echo ""
-read -r -p "Remove ALL CorePulse files, settings, skins, and cached data? [y/N]: " REPLY
+echo "Choose an action:"
+echo "  1) Delete app files ONLY (keep saved settings & skins)"
+echo "  2) Complete uninstall (DELETE app + ALL settings, skins & cache)"
+echo "  3) Repair / Clear cache only (keeps app & saved settings)"
+echo "  4) Cancel"
+read -r -p "Select [1-4]: " CHOICE
 
-pkill -f "CorePulse" 2>/dev/null || true
-
-if [ -d "$APP_DIR" ]; then
-  rm -rf "$APP_DIR"
-  echo "Removed $APP_DIR"
-fi
-
-if [[ "$REPLY" =~ ^[Yy]$ ]]; then
-  rm -rf "$DATA_DIR" "$CACHE_DIR" "$PREFS_FILE"
-  echo "Complete removal finished — nothing left behind."
-else
-  echo "App removed. User settings kept in $DATA_DIR"
-fi
+case "$CHOICE" in
+  1)
+    pkill -x "StatDeck" 2>/dev/null || true
+    if [ -d "$APP_DIR" ]; then
+      rm -rf "$APP_DIR"
+      echo "Removed $APP_DIR"
+    fi
+    echo "Done! Saved settings & skins were kept in: $DATA_DIR"
+    ;;
+  2)
+    pkill -x "StatDeck" 2>/dev/null || true
+    [ -d "$APP_DIR" ] && rm -rf "$APP_DIR"
+    rm -rf "$DATA_DIR" "$CACHE_DIR" "$PREFS_FILE"
+    echo "Complete uninstall finished — nothing left behind."
+    ;;
+  3)
+    pkill -x "StatDeck" 2>/dev/null || true
+    rm -rf "$CACHE_DIR"
+    echo "Cache cleared! Re-open StatDeck from Applications (or reinstall the DMG to replace app files)."
+    ;;
+  *)
+    echo "Canceled — nothing changed."
+    ;;
+esac

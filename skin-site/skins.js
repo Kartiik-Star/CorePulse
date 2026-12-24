@@ -1,4 +1,4 @@
-// CorePulse v0.3 — Templates & Starter Community Skins (.cpskin.json format)
+// StatDeck v0.3 — Templates & Starter Community Skins (.sdskin.json format)
 // Pure declarative JSON data (zero scripts/HTML) — 100% safe to import and share.
 
 export const SENSOR_GROUPS = [
@@ -85,7 +85,7 @@ export const SENSOR_PRESETS = {
 
 export const SKIN_TEMPLATES = [
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-pro-grid',
     name: 'Pro Grid 4-Col Blueprint',
@@ -112,7 +112,7 @@ export const SKIN_TEMPLATES = [
     activeItems: SENSOR_PRESETS.reviewer,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-stacked',
     name: 'Stacked Rows Blueprint',
@@ -139,7 +139,7 @@ export const SKIN_TEMPLATES = [
     activeItems: SENSOR_PRESETS.esports,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-top-bar',
     name: 'Ultra-Wide Top Bar',
@@ -166,7 +166,7 @@ export const SKIN_TEMPLATES = [
     activeItems: SENSOR_PRESETS.minimal,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-ticker',
     name: 'Esports Ticker Strip',
@@ -193,7 +193,7 @@ export const SKIN_TEMPLATES = [
     activeItems: SENSOR_PRESETS.esports,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-corner-mini',
     name: 'Corner Mini Badge',
@@ -220,7 +220,7 @@ export const SKIN_TEMPLATES = [
     activeItems: ['cpuTemp', 'gpuTemp', 'fps', 'fpsLow1'],
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'tpl-frame-studio',
     name: 'Frame-Graph Studio',
@@ -250,15 +250,15 @@ export const SKIN_TEMPLATES = [
 
 export const STARTER_COMMUNITY_SKINS = [
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
-    id: 'corepulse-slate',
-    name: 'CorePulse Slate',
-    author: 'CorePulse Team',
+    id: 'statdeck-slate',
+    name: 'StatDeck Slate',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Overclock',
     description: 'Clean dark slate HUD designed for low distraction and crisp tabular alignment.',
-    headerTitle: 'COREPULSE',
+    headerTitle: 'STATDECK',
     layout: 'grid',
     fontFamily: 'mono',
     fontScale: 'standard',
@@ -277,11 +277,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: SENSOR_PRESETS.reviewer,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'afterburner-amber',
     name: 'Afterburner Amber',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Retro',
     description: 'High-contrast orange/amber numeric layout inspired by classic RTSS OSD telemetry.',
@@ -304,11 +304,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: SENSOR_PRESETS.esports,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'clean-studio-light',
     name: 'Clean Studio Light',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Creator',
     description: 'Crisp minimalist frosted-white bar suited for video editors, streamers, and bright apps.',
@@ -331,11 +331,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: SENSOR_PRESETS.minimal,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'esports-emerald',
     name: 'Esports Emerald',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Gaming',
     description: 'Razor-sharp ultra-compact ticker built for 240Hz+ competitive shooters.',
@@ -358,11 +358,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: SENSOR_PRESETS.esports,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'creator-graphite',
     name: 'Creator Graphite',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Creator',
     description: 'Subtle neutral graphite strip that blends cleanly beside DaVinci, Premiere, or Blender.',
@@ -385,11 +385,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: ['cpuTemp', 'gpuTemp', 'ram', 'fps', 'frameTime', 'frameGraph'],
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'crimson-overclock',
     name: 'Crimson Overclock',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Overclock',
     description: 'Bold dark-carbon telemetry grid with red accent lines for stress testing & OC tuning.',
@@ -412,11 +412,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: SENSOR_PRESETS.reviewer,
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'nordic-frost',
     name: 'Nordic Frost',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Minimal',
     description: 'Cool low-contrast Nordic slate palette crafted for long coding & gaming sessions.',
@@ -439,11 +439,11 @@ export const STARTER_COMMUNITY_SKINS = [
     activeItems: ['cpuTemp', 'gpuTemp', 'ram', 'fps', 'fpsLow1', 'totalPower'],
   },
   {
-    format: 'corepulse-skin',
+    format: 'statdeck-skin',
     schemaVersion: 1,
     id: 'retro-terminal',
     name: 'Retro CRT Phosphor',
-    author: 'CorePulse Team',
+    author: 'StatDeck Team',
     version: '1.0.0',
     category: 'Retro',
     description: 'Classic monochrome green terminal readout with crisp sharp corners.',

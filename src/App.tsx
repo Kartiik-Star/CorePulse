@@ -324,7 +324,7 @@ export default function App() {
     const a = document.createElement('a');
     a.href = url;
     const label = isNativeDesktop ? snapshot.platform : snapshot.presetId;
-    a.download = `corepulse-v0.3-${label}-telemetry.csv`;
+    a.download = `statdeck-v0.3-${label}-telemetry.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -344,12 +344,12 @@ export default function App() {
           <div className="h-[62px] px-5 flex items-center justify-between border-b border-white/10">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src="./assets/corepulse/CorePulse.png"
-                alt="CorePulse icon"
+                src="./assets/statdeck/StatDeck.png"
+                alt="StatDeck icon"
                 className="w-8 h-8 rounded-[8px] shrink-0 object-cover"
               />
               <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
-                CorePulse
+                StatDeck
               </span>
             </div>
             <span className="text-[11px] font-mono text-[#7FB3F5] font-semibold">v0.3</span>
@@ -364,7 +364,7 @@ export default function App() {
             </div>
           )}
 
-          <nav aria-label="CorePulse navigation" className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+          <nav aria-label="StatDeck navigation" className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -486,11 +486,11 @@ export default function App() {
           <div className="h-[52px] px-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src="./assets/corepulse/CorePulse.png"
-                alt="CorePulse icon"
+                src="./assets/statdeck/StatDeck.png"
+                alt="StatDeck icon"
                 className="w-7 h-7 rounded-[6px] shrink-0 object-cover"
               />
-              <span className="text-[16px] font-bold tracking-tight whitespace-nowrap">CorePulse v0.3</span>
+              <span className="text-[16px] font-bold tracking-tight whitespace-nowrap">StatDeck v0.3</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span
@@ -527,7 +527,7 @@ export default function App() {
             </div>
           </div>
           <nav
-            aria-label="CorePulse sections"
+            aria-label="StatDeck sections"
             className="flex items-center gap-1 px-2.5 pb-2.5 overflow-x-auto"
           >
             {navItems.map((item) => {

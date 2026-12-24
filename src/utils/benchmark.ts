@@ -9,8 +9,8 @@ import type {
   TuningProfile,
 } from '../types';
 
-export const BENCHMARK_STORAGE_KEY = 'corepulse.v2.benchmarks';
-export const TUNING_STORAGE_KEY = 'corepulse.v2.tuningProfiles';
+export const BENCHMARK_STORAGE_KEY = 'statdeck.v2.benchmarks';
+export const TUNING_STORAGE_KEY = 'statdeck.v2.tuningProfiles';
 
 export interface OverlayThemePreset {
   id: OverlayThemeId;
@@ -306,7 +306,7 @@ export function formatBenchmarkCsv(run: BenchmarkRun): string {
   const header = 'FrameIndex,FPS,FrameTimeMs';
   const rows = run.fpsSamples.map((fps, i) => `${i + 1},${fps.toFixed(1)},${(run.frameTimesMs[i] ?? 1000 / Math.max(fps, 1)).toFixed(2)}`);
   const meta = [
-    `# CorePulse v0.3 Benchmark Report`,
+    `# StatDeck v0.3 Benchmark Report`,
     `# Run: ${run.name}`,
     `# Machine: ${run.machineLabel} (${run.platform})`,
     `# Avg FPS: ${run.avgFps}, 1% Low: ${run.low1Fps}, 0.1% Low: ${run.low01Fps}, Avg Frame Time: ${run.avgFrameTimeMs}ms`,

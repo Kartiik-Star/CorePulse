@@ -1,13 +1,13 @@
 [package]
-name = "corepulse"
+name = "statdeck"
 version = "0.3.0"
-description = "CorePulse v0.3 Cross-Platform Hardware Monitor"
+description = "StatDeck v0.3 Cross-Platform Hardware Monitor"
 authors = ["Kartiik"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "corepulse_lib"
+name = "statdeck_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
