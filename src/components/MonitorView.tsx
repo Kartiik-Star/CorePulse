@@ -44,8 +44,8 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
 
   return (
     <div className="space-y-5">
-      {/* Non-admin elevation diagnostic banner */}
-      {settings.simulateNonAdmin && (
+      {/* Non-admin elevation diagnostic banner (demo preview only) */}
+      {!snapshot.isNative && settings.simulateNonAdmin && (
         <div
           role="alert"
           className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900"
@@ -88,27 +88,42 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
       {/* Hero 4-Column KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-5 py-4">
-          <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#5B6B7F]">
-            <span>CPU Package</span>
-            <span style={{ color: settings.simulateNonAdmin || cpuTempMissing ? '#64748B' : pkgVisual.textColor }}>
-              {settings.simulateNonAdmin ? 'Restricted' : cpuTempMissing ? 'OS Read-Only' : pkgVisual.label}
-            </span>
-          </div>
-          <div
-            className="mt-1.5 text-[28px] sm:text-[30px] leading-tight font-bold font-mono tabular-nums tracking-tight"
-            style={{ color: settings.simulateNonAdmin || cpuTempMissing ? '#64748B' : pkgVisual.textColor }}
-          >
-            {settings.simulateNonAdmin || cpuTempMissing
-              ? '--'
-              : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
-          </div>
-          <div className="mt-1 text-[11.5px] text-[#64748B] font-mono tabular-nums">
-            {settings.simulateNonAdmin
-              ? 'Elevation required'
-              : cpuTempMissing
-                ? 'Temp sensor not exposed by OS'
-                : `Tj. Max ${formatTemperature(snapshot.tjMaxC, settings.tempUnit)} · ${formatTemperature(headroom, settings.tempUnit)} headroom`}
-          </div>
+          {cpuTempMissing ? (
+            <>
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#5B6B7F]">
+                <span>Disk Activity</span>
+                <span className="font-mono tabular-nums text-[#0B3F7A]">Live PDH</span>
+              </div>
+              <div className="mt-1.5 text-[24px] sm:text-[26px] leading-tight font-bold font-mono tabular-nums tracking-tight text-[#0E1D30]">
+                R {(snapshot.diskReadMbs ?? 0).toFixed(1)} <span className="text-[13px] font-semibold text-[#64748B]">MB/s</span>
+              </div>
+              <div className="mt-1 text-[11.5px] text-[#64748B] font-mono tabular-nums">
+                Write {(snapshot.diskWriteMbs ?? 0).toFixed(1)} MB/s · ↓ {formatNetRate(snapshot.netRxKbps)}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-[#5B6B7F]">
+                <span>CPU Package</span>
+                <span style={{ color: settings.simulateNonAdmin ? '#64748B' : pkgVisual.textColor }}>
+                  {settings.simulateNonAdmin ? 'Restricted' : pkgVisual.label}
+                </span>
+              </div>
+              <div
+                className="mt-1.5 text-[28px] sm:text-[30px] leading-tight font-bold font-mono tabular-nums tracking-tight"
+                style={{ color: settings.simulateNonAdmin ? '#64748B' : pkgVisual.textColor }}
+              >
+                {settings.simulateNonAdmin
+                  ? '--'
+                  : formatTemperature(snapshot.cpuPackageTempC, settings.tempUnit)}
+              </div>
+              <div className="mt-1 text-[11.5px] text-[#64748B] font-mono tabular-nums">
+                {settings.simulateNonAdmin
+                  ? 'Elevation required'
+                  : `Tj. Max ${formatTemperature(snapshot.tjMaxC, settings.tempUnit)} · ${formatTemperature(headroom, settings.tempUnit)} headroom`}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="bg-white rounded-xl border border-[#DCE3EC] px-5 py-4">
@@ -366,7 +381,16 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
                 <div className="text-[13.5px] font-bold text-[#0E1D30] truncate">{gpu.name}</div>
                 <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
                   {hasLiveGpuTemp
-                    ? `${gpu.loadPct}% load · ${gpu.clockMhz} MHz · ${gpu.powerW}W · ${snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'} ${gpu.vramUsedGb.toFixed(1)}/${gpu.vramTotalGb} GB`
+                    ? [
+                        `${gpu.loadPct}% load`,
+                        `${gpu.clockMhz} MHz`,
+                        gpu.memClockMhz ? `Mem ${gpu.memClockMhz} MHz` : null,
+                        gpu.fanPct !== undefined ? `Fan ${gpu.fanPct}%` : null,
+                        `${gpu.powerW}W${gpu.powerLimitW ? `/${Math.round(gpu.powerLimitW)}W` : ''}`,
+                        `${snapshot.isUnifiedMemory ? 'Pool' : 'VRAM'} ${gpu.vramUsedGb.toFixed(1)}/${gpu.vramTotalGb} GB`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
                     : `${gpu.vramTotalGb > 0 ? `${gpu.vramTotalGb} GB Adapter RAM · ` : ''}OS Display Adapter Detected`}
                 </div>
                 {gpu.vramTotalGb > 0 && (
@@ -402,7 +426,7 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
             </div>
             <div className="text-[11px] font-mono tabular-nums text-[#64748B]">
               {snapshot.isNative && !snapshot.storageTempAvailable && !snapshot.fanRpmAvailable
-                ? 'Live Physical RAM Utilization'
+                ? `Live Physical RAM Utilization · ${(snapshot.memory.totalGb - snapshot.memory.usedGb).toFixed(1)} GB free`
                 : `SSD ${snapshot.storageTempAvailable === false ? '--' : formatTemperature(snapshot.storageTempC, settings.tempUnit)} · Fan ${snapshot.fanRpmAvailable === false ? '--' : `${snapshot.fanRpm} RPM`}`}
             </div>
             <div className="h-[4px] w-full max-w-[220px] rounded-full bg-[#E8EEF5] overflow-hidden">

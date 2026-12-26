@@ -75,7 +75,10 @@ export interface GpuReading {
   tempC: number;
   loadPct: number;
   clockMhz: number;
+  memClockMhz?: number;
+  fanPct?: number;
   powerW: number;
+  powerLimitW?: number;
   vramUsedGb: number;
   vramTotalGb: number;
   tempStats: StatTracker;

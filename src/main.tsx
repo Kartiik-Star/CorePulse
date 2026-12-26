@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { FloatingOverlayWindow } from './components/FloatingOverlayWindow';
 import './index.css';
 
 interface BoundaryState {
@@ -83,8 +84,13 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
   }
 }
 
+const IS_FLOATING_OVERLAY =
+  typeof window !== 'undefined' &&
+  ((window as unknown as { __STATDECK_OVERLAY__?: boolean }).__STATDECK_OVERLAY__ === true ||
+    new URLSearchParams(window.location.search).get('overlay') === '1');
+
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
-    <App />
+    {IS_FLOATING_OVERLAY ? <FloatingOverlayWindow /> : <App />}
   </AppErrorBoundary>,
 );

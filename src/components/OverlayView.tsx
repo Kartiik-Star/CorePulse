@@ -1,7 +1,9 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import {
   AlertTriangle,
+  Check,
+  Copy,
   Download,
   ExternalLink,
   Layers,
@@ -24,6 +26,18 @@ import type {
   TelemetrySample,
 } from '../types';
 import { OVERLAY_THEMES, parseOverlayPreset, serializeOverlayPreset } from '../utils/benchmark';
+import {
+  closeOverlayWindow,
+  getPhoneHudStatus,
+  isOverlayWindowOpen,
+  openExternalUrl,
+  openOverlayWindow,
+  setOverlayClickThrough,
+  startPhoneHud,
+  stopPhoneHud,
+  syncOverlayState,
+  type PhoneHudStatus,
+} from '../utils/nativeTelemetry';
 import { COLOR_SWATCHES, DEFAULT_OVERLAY_ITEMS, formatTemperature, getThermalVisual, selectVisibleGpus } from '../utils/telemetry';
 import type { StatDeckSkin } from '../utils/overlaySkins';
 import { SkinStudioPanel } from './SkinStudioPanel';
@@ -157,7 +171,11 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [activeSkin, setActiveSkin] = useState<StatDeckSkin | null>(null);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [phoneHud, setPhoneHud] = useState<PhoneHudStatus | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const dragOffsetRef = useRef({ x: 0, y: 0 });
+  const lastOverlayJsonRef = useRef('');
 
   const items = { ...DEFAULT_OVERLAY_ITEMS, ...(settings.overlayItems ?? {}) };
   const activeCount = ALL_KEYS.filter((k) => items[k]).length;
@@ -197,6 +215,48 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
 
   const osdEngine: OsdEngineMode = settings.osdEngine ?? 'builtin-safe';
   const isNative = Boolean(snapshot.isNative);
+
+  const buildFloatingPayload = () =>
+    JSON.stringify({
+      layout: settings.overlayLayout,
+      fontSize: settings.overlayFontSize,
+      bgColor: activeSkin?.bgColor ?? '#0A1320',
+      borderColor: activeSkin?.borderColor ?? theme.borderColor,
+      accentColor: activeSkin?.accentColor ?? '#38BDF8',
+      labelColor: activeSkin?.labelColor ?? theme.labelColor,
+      valueColor: activeSkin?.valueColor ?? theme.valueColor,
+      opacityPct: activeSkin ? activeSkin.opacityPct : settings.overlayOpacity,
+      borderRadius: activeSkin ? activeSkin.borderRadius : settings.overlayRadius,
+      tempUnit: settings.tempUnit,
+      headerTitle: activeSkin?.headerTitle ?? 'STATDECK HUD',
+      showCpu: Boolean(items.cpuTemp || items.cpuUsage || items.cpuClock),
+      showGpu: Boolean(items.gpuTemp || items.gpuUsage || items.gpuPower || items.gpuVram),
+      showRam: Boolean(items.ram),
+      showDisk: Boolean(items.diskIo),
+      showNet: Boolean(items.netPing || items.diskIo),
+    });
+
+  useEffect(() => {
+    if (!isNative) return;
+    void isOverlayWindowOpen().then(setOverlayOpen);
+    void getPhoneHudStatus().then((st) => {
+      if (st) setPhoneHud(st);
+    });
+  }, [isNative]);
+
+  useEffect(() => {
+    if (!isNative || !overlayOpen) return;
+    const payload = buildFloatingPayload();
+    if (payload === lastOverlayJsonRef.current) return;
+    lastOverlayJsonRef.current = payload;
+    void syncOverlayState(payload);
+  });
+
+  useEffect(() => {
+    if (!isNative || !overlayOpen) return;
+    void setOverlayClickThrough(settings.overlayClickThrough);
+  }, [isNative, overlayOpen, settings.overlayClickThrough]);
+
   const cpuTempMissing = isNative && snapshot.cpuTempAvailable === false;
   const cpuPowerMissing = isNative && snapshot.cpuPowerAvailable === false;
   const gpuTempMissing = isNative && snapshot.gpuTempAvailable === false;
@@ -415,7 +475,32 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isNative && (
+            <button
+              type="button"
+              onClick={() => {
+                if (overlayOpen) {
+                  void closeOverlayWindow().then(() => {
+                    setOverlayOpen(false);
+                    onNotice('Floating desktop overlay closed.');
+                  });
+                } else {
+                  void openOverlayWindow(buildFloatingPayload())
+                    .then(() => {
+                      setOverlayOpen(true);
+                      onNotice('Floating desktop overlay launched! Drag its top bar anywhere.');
+                    })
+                    .catch((err) => onNotice(err instanceof Error ? err.message : 'Could not open overlay window.'));
+                }
+              }}
+              style={{ backgroundColor: overlayOpen ? '#B91C1C' : 'var(--cp-accent, #1652A8)' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white text-[11.5px] font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
+            >
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              {overlayOpen ? 'Close Desktop Overlay' : 'Launch Desktop Overlay'}
+            </button>
+          )}
           <input
             ref={fileInputRef}
             type="file"
@@ -514,15 +599,17 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
               </span>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer whitespace-nowrap">
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.rtssDetectedSim)}
-                  onChange={(e) => onUpdateSettings({ rtssDetectedSim: e.target.checked })}
-                  className="rounded accent-amber-700"
-                />
-                {settings.rtssDetectedSim ? 'RTSS Detected (Sim)' : 'Simulate RTSS Found'}
-              </label>
+              {!isNative && (
+                <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.rtssDetectedSim)}
+                    onChange={(e) => onUpdateSettings({ rtssDetectedSim: e.target.checked })}
+                    className="rounded accent-amber-700"
+                  />
+                  {settings.rtssDetectedSim ? 'RTSS Detected (Sim)' : 'Simulate RTSS Found'}
+                </label>
+              )}
               <a
                 href="https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/"
                 target="_blank"
@@ -606,7 +693,11 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
             {osdEngine === 'external-rtss' ? (
               <>
                 <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                {settings.rtssDetectedSim ? 'External RTSS Bridge Active (Sim)' : 'RTSS Missing — Download Required'}
+                {isNative
+                  ? 'External RTSS Hook — Separate Download'
+                  : settings.rtssDetectedSim
+                    ? 'External RTSS Bridge Active (Sim)'
+                    : 'RTSS Missing — Download Required'}
               </>
             ) : (
               <>
@@ -1021,32 +1112,89 @@ export function OverlayView({ snapshot, history, settings, onUpdateSettings, onN
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#EEF2F6] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#0E1D30] flex items-center gap-1.5">
-                <Smartphone className="w-3.5 h-3.5 text-[#1652A8] shrink-0" aria-hidden="true" />
-                Second-Screen / Phone HUD
+          <div className="pt-2 border-t border-[#EEF2F6] space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#0E1D30] flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-[#1652A8] shrink-0" aria-hidden="true" />
+                  Second-Screen / Phone HUD
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {isNative
+                    ? phoneHud?.running && phoneHud.url
+                      ? `Live on local Wi-Fi: ${phoneHud.url}`
+                      : 'Start a local server to view live stats on your phone'
+                    : settings.companionHudEnabled
+                      ? 'Demo preview only — use desktop app for real LAN HUD'
+                      : 'Zero game-window contact on phone or tablet'}
+                </div>
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                {settings.companionHudEnabled ? 'Preview LAN feed: http://192.168.1.42:9480/hud' : 'Zero game-window contact on phone or tablet'}
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.companionHudEnabled}
-              aria-label="Toggle companion phone HUD"
-              onClick={() => onUpdateSettings({ companionHudEnabled: !settings.companionHudEnabled })}
-              className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
-                settings.companionHudEnabled ? 'bg-[#1652A8]' : 'bg-slate-300'
-              }`}
-            >
-              <span
-                className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
-                  settings.companionHudEnabled ? 'translate-x-5' : 'translate-x-0'
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isNative ? Boolean(phoneHud?.running) : settings.companionHudEnabled}
+                aria-label="Toggle companion phone HUD"
+                onClick={() => {
+                  if (isNative) {
+                    if (phoneHud?.running) {
+                      void stopPhoneHud().then((st) => {
+                        setPhoneHud(st);
+                        onUpdateSettings({ companionHudEnabled: false });
+                        onNotice('Phone HUD server stopped.');
+                      });
+                    } else {
+                      void startPhoneHud()
+                        .then((st) => {
+                          if (st) {
+                            setPhoneHud(st);
+                            onUpdateSettings({ companionHudEnabled: true });
+                            onNotice(`Phone HUD live at ${st.url}`);
+                          }
+                        })
+                        .catch((err) => onNotice(err instanceof Error ? err.message : 'Could not start Phone HUD server.'));
+                    }
+                  } else {
+                    onUpdateSettings({ companionHudEnabled: !settings.companionHudEnabled });
+                  }
+                }}
+                className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
+                  (isNative ? phoneHud?.running : settings.companionHudEnabled) ? 'bg-[#1652A8]' : 'bg-slate-300'
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    (isNative ? phoneHud?.running : settings.companionHudEnabled) ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {isNative && phoneHud?.running && phoneHud.url && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#C9DDF8] bg-[#F0F6FE] px-2.5 py-2 text-[11px]">
+                <span className="font-mono font-semibold text-[#0B3F7A] break-all flex-1">{phoneHud.url}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(phoneHud.url).catch(() => {});
+                    setCopiedUrl(true);
+                    window.setTimeout(() => setCopiedUrl(false), 1600);
+                    onNotice('Copied Phone HUD link!');
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-[#D4DCE6] text-[#0E1D30] font-semibold cursor-pointer"
+                >
+                  {copiedUrl ? <Check className="w-3 h-3 text-[#1F7A4C]" /> : <Copy className="w-3 h-3" />}
+                  {copiedUrl ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(phoneHud.url)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#1652A8] text-white font-semibold cursor-pointer"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Open
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

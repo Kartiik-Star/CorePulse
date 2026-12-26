@@ -5,6 +5,7 @@ import { InstallerStudioModal } from './InstallerStudioModal';
 
 interface DownloadsViewProps {
   onSelectPreset: (presetId: HardwarePresetId) => void;
+  isNativeDesktop?: boolean;
 }
 
 const RELEASES_URL = 'https://github.com/Kartiik-Star/StatDeck/releases/latest';
@@ -26,7 +27,7 @@ const PLATFORMS: PlatformCard[] = [
     title: 'Windows 10 / 11',
     subtitle: 'x64 · Desktop & Laptop',
     packageFormat: 'Windows-Setup.exe · Portable.exe · IT.msi',
-    backendApi: 'Win32 Power · Registry · NVML · sysinfo',
+    backendApi: 'Win32 PDH · Registry · NVML · sysinfo',
     status: 'Install · Update · Repair · Portable · 2-Folder Uninstall',
     presetId: 'i7-13700k',
     icon: Monitor,
@@ -63,7 +64,7 @@ const PLATFORMS: PlatformCard[] = [
   },
 ];
 
-export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
+export function DownloadsView({ onSelectPreset, isNativeDesktop = false }: DownloadsViewProps) {
   const [setupOpen, setSetupOpen] = useState(false);
 
   return (
@@ -172,13 +173,15 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
 
               <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EEF2F6]">
                 <span className="text-[11px] text-[#64748B]">{p.status}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectPreset(p.presetId)}
-                  className="px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] text-[11.5px] font-semibold text-[#0E1D30] hover:bg-[#E9EEF5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Preview in Studio
-                </button>
+                {!isNativeDesktop && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectPreset(p.presetId)}
+                    className="px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-[#F8FAFC] text-[11.5px] font-semibold text-[#0E1D30] hover:bg-[#E9EEF5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Preview in Studio
+                  </button>
+                )}
               </div>
             </div>
           );

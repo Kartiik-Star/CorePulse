@@ -16,7 +16,10 @@ export interface NativeGpuReading {
   tempC: number | null;
   loadPct: number | null;
   clockMhz: number | null;
+  memClockMhz?: number | null;
+  fanPct?: number | null;
   powerW: number | null;
+  powerLimitW?: number | null;
   vramUsedGb: number | null;
   vramTotalGb: number | null;
 }
@@ -29,6 +32,7 @@ export interface NativeTelemetryPayload {
   cpuShortName: string;
   cpuVendor: 'Intel' | 'AMD' | 'Apple';
   cpuClockGhz: number;
+  cpuBaseGhz?: number;
   cpuLoadPct: number;
   cpuPackageTempC: number | null;
   cpuPowerW: number | null;
@@ -55,6 +59,90 @@ export interface NativeTelemetryPayload {
   topProcesses?: ProcessReading[];
   uptimeSeconds?: number;
   timestamp: number;
+  sourceMeta?: MetricSourceMeta;
+}
+
+export interface PhoneHudStatus {
+  running: boolean;
+  url: string;
+  port: number;
+  lanIp: string;
+}
+
+export interface SensorToolEntry {
+  id: string;
+  name: string;
+  component: string;
+  license: string;
+  status: 'active' | 'installed' | 'missing';
+  detail: string;
+  detectedPath: string | null;
+  downloadUrl: string;
+  oneLineCmd: string;
+  steps: string[];
+  unlocksTemps: boolean;
+}
+
+export interface MetricSourceMeta {
+  cpuClockSource: string;
+  cpuClockPrecision: string;
+  cpuTempSource: string;
+  cpuTempPrecision: string;
+  cpuPowerSource: string;
+  cpuPowerPrecision: string;
+  gpuSource: string;
+  gpuPrecision: string;
+  diskIoSource: string;
+  diskIoPrecision: string;
+  fanSource: string;
+  fanPrecision: string;
+}
+
+export interface PciGpuDevice {
+  vendorId: string;
+  vendorName: string;
+  name: string;
+  primaryBackend: string;
+  fallbackBackend: string;
+  runtimeLibLoaded: boolean;
+}
+
+export interface CollectorChainStatus {
+  subsystem: string;
+  activeSource: string;
+  precision: string;
+  chain: string[];
+  detail: string;
+}
+
+export interface CapabilityProfile {
+  os: string;
+  arch: string;
+  virtualization: string;
+  elevation: string;
+  cpuVendorId: string;
+  cpuVendorLabel: string;
+  gpuDevices: PciGpuDevice[];
+  nvmlRuntimeLoaded: boolean;
+  adlRuntimeLoaded: boolean;
+  igclRuntimeLoaded: boolean;
+  raplAvailable: boolean;
+  hwmonAvailable: boolean;
+  pawnioPresent: boolean;
+  lhmBridgeReady: boolean;
+  collectorChains: CollectorChainStatus[];
+  probeDurationMs: number;
+}
+
+export interface HardwareSensorHubReport {
+  platform: string;
+  cpuVendor: string;
+  detectedStack: string;
+  gpuVendors: string[];
+  deepSourceActive: string | null;
+  lhmBridgeActive: boolean;
+  pawnioInstalled: boolean;
+  tools: SensorToolEntry[];
 }
 
 type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -86,6 +174,156 @@ export async function fetchNativeSpecs(): Promise<SystemSpecInfo | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return invoke<SystemSpecInfo>('get_native_specs');
+}
+
+export async function fetchHardwareSensorHub(): Promise<HardwareSensorHubReport | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<HardwareSensorHubReport>('get_hardware_sensor_hub');
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchCapabilityProfile(): Promise<CapabilityProfile | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<CapabilityProfile>('get_capability_profile');
+  } catch {
+    return null;
+  }
+}
+
+export async function openExternalUrl(url: string): Promise<boolean> {
+  const trimmed = url.trim();
+  if (!(trimmed.startsWith('https://') || trimmed.startsWith('http://'))) return false;
+  const invoke = getTauriInvoke();
+  if (invoke) {
+    try {
+      await invoke<void>('open_external_url', { url: trimmed });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.open(trimmed, '_blank', 'noopener,noreferrer');
+    return true;
+  }
+  return false;
+}
+
+export async function startPhoneHud(): Promise<PhoneHudStatus | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<PhoneHudStatus>('start_phone_hud');
+}
+
+export async function stopPhoneHud(): Promise<PhoneHudStatus | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<PhoneHudStatus>('stop_phone_hud');
+}
+
+export async function getPhoneHudStatus(): Promise<PhoneHudStatus | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<PhoneHudStatus>('get_phone_hud_status');
+  } catch {
+    return null;
+  }
+}
+
+export async function openOverlayWindow(settingsJson?: string): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  return invoke<boolean>('open_overlay_window', { settingsJson: settingsJson ?? null });
+}
+
+export async function closeOverlayWindow(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    return await invoke<boolean>('close_overlay_window');
+  } catch {
+    return false;
+  }
+}
+
+export async function isOverlayWindowOpen(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    return await invoke<boolean>('is_overlay_open');
+  } catch {
+    return false;
+  }
+}
+
+export async function setOverlayClickThrough(enabled: boolean): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    await invoke<void>('set_overlay_click_through', { enabled });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncOverlayState(settingsJson: string): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return;
+  try {
+    await invoke<void>('sync_overlay_state', { settingsJson });
+  } catch {
+    // Ignore sync errors if overlay is not active
+  }
+}
+
+export async function getOverlayState(): Promise<string | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  try {
+    return await invoke<string | null>('get_overlay_state');
+  } catch {
+    return null;
+  }
+}
+
+export async function windowMinimize(): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return;
+  await invoke<void>('window_minimize').catch(() => {});
+}
+
+export async function windowToggleMaximize(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    return await invoke<boolean>('window_toggle_maximize');
+  } catch {
+    return false;
+  }
+}
+
+export async function windowIsMaximized(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    return await invoke<boolean>('window_is_maximized');
+  } catch {
+    return false;
+  }
+}
+
+export async function windowClose(): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return;
+  await invoke<void>('window_close').catch(() => {});
 }
 
 export async function setNativeAlwaysOnTop(enabled: boolean): Promise<boolean> {
@@ -164,7 +402,10 @@ export function nativePayloadToSnapshot(
       tempC: t,
       loadPct: g.loadPct ?? 0,
       clockMhz: g.clockMhz ?? 0,
+      memClockMhz: g.memClockMhz ?? undefined,
+      fanPct: g.fanPct ?? undefined,
       powerW: Math.round(g.powerW ?? 0),
+      powerLimitW: g.powerLimitW ?? undefined,
       vramUsedGb: g.vramUsedGb ?? 0,
       vramTotalGb: g.vramTotalGb ?? 0,
       tempStats: prevGpu ? updateStatTracker(prevGpu.tempStats, t) : createStatTracker(t),

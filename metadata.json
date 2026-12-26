@@ -1,6 +1,6 @@
 {
-  "name": "CorePulse Hardware Monitor",
-  "description": "Core Temp-inspired hardware telemetry dashboard, transparent desktop overlay designer, and complete .NET Framework 4.7.2 C# WPF source studio powered by LibreHardwareMonitorLib 0.9.6.",
+  "name": "StatDeck — Hardware Monitor",
+  "description": "StatDeck v0.3 free open-source hardware monitor, full benchmark suite (CPU, WebGL2 GPU, RAM, SSD, Wi-Fi), PDF reports, and customizable .sdskin.json overlay studio for Windows 11, macOS (Apple Silicon & Intel), and Linux.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -68,9 +68,10 @@ function createParticle(
 
 interface ChristmasSnowCanvasProps {
   config: ChristmasConfig;
+  subtle?: boolean;
 }
 
-export function ChristmasSnowCanvas({ config }: ChristmasSnowCanvasProps) {
+export function ChristmasSnowCanvas({ config, subtle = false }: ChristmasSnowCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const configRef = useRef<ChristmasConfig>(config);
   const particlesRef = useRef<SnowParticle[]>([]);
@@ -241,7 +242,7 @@ export function ChristmasSnowCanvas({ config }: ChristmasSnowCanvasProps) {
       ref={canvasRef}
       data-testid="christmas-snow-canvas"
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40"
+      className={`pointer-events-none fixed inset-0 z-40 ${subtle ? 'opacity-45' : ''}`}
     />
   );
 }

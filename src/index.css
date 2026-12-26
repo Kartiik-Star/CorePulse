@@ -143,6 +143,44 @@ input[type="range"].core-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
+/* Sleek thin scrollbars across Windows WebView2, macOS & Linux */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.55);
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
 /* Smooth scrollbar for code viewer */
 .code-scroll::-webkit-scrollbar {
   width: 8px;
@@ -160,4 +198,10 @@ input[type="range"].core-slider::-moz-range-thumb {
 
 .code-scroll::-webkit-scrollbar-thumb:hover {
   background: #38506F;
+}
+
+html.statdeck-overlay-mode,
+html.statdeck-overlay-mode body {
+  background: transparent !important;
+  overflow: hidden;
 }

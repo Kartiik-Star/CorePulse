@@ -15,11 +15,13 @@
       {
         "label": "main",
         "title": "StatDeck v0.3 — Hardware Monitor",
-        "width": 1160,
-        "height": 700,
-        "minWidth": 820,
-        "minHeight": 560,
+        "width": 1220,
+        "height": 740,
+        "minWidth": 880,
+        "minHeight": 580,
         "center": true,
+        "decorations": false,
+        "transparent": false,
         "visible": true,
         "focus": true,
         "resizable": true
@@ -34,7 +36,7 @@
     "targets": "all",
     "publisher": "Kartiik",
     "shortDescription": "Read-only cross-platform hardware monitor & overlay studio",
-    "longDescription": "StatDeck v0.3 monitors real CPU, GPU, RAM, storage, network, battery, and top processes using zero-injection read-only OS APIs. Clean 2-folder install with repair and complete uninstall.",
+    "longDescription": "StatDeck v0.3 monitors real CPU, GPU, RAM, storage, network, battery, and top processes using zero-injection read-only OS APIs. Includes a built-in floating desktop overlay, live LAN phone HUD, frameless window controls, and clean 2-folder install/uninstall.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

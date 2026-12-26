@@ -9,6 +9,7 @@ interface SettingsViewProps {
   isNativeDesktop?: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onResetDefaults: () => void;
+  onOpenOnboarding?: () => void;
 }
 
 const GPU_OPTIONS: Array<{ value: GpuDisplayMode; label: string }> = [
@@ -20,25 +21,36 @@ const GPU_OPTIONS: Array<{ value: GpuDisplayMode; label: string }> = [
 
 const ACCENT_LIST: AccentThemeId[] = ['blue', 'emerald', 'indigo', 'amber', 'crimson'];
 
-export function SettingsView({ settings, isNativeDesktop = false, onUpdateSettings, onResetDefaults }: SettingsViewProps) {
+export function SettingsView({ settings, isNativeDesktop = false, onUpdateSettings, onResetDefaults, onOpenOnboarding }: SettingsViewProps) {
   const xmas = settings.christmas ?? DEFAULT_CHRISTMAS_CONFIG;
   const updateXmas = (patch: Partial<ChristmasConfig>) =>
     onUpdateSettings({ christmas: { ...xmas, ...patch } });
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[17px] font-bold text-[#0E1D30]">Preferences &amp; Customization</h2>
           <p className="text-xs text-slate-500">All settings persist locally and export portably with your profile.</p>
         </div>
-        <button
-          type="button"
-          onClick={onResetDefaults}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-xs font-semibold text-[#0E1D30] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          Defaults
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenOnboarding && (
+            <button
+              type="button"
+              onClick={onOpenOnboarding}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0E1D30] text-white text-xs font-semibold hover:bg-[#19304D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Setup Wizard
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onResetDefaults}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D4DCE6] bg-white text-xs font-semibold text-[#0E1D30] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            Defaults
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
