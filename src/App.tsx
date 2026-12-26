@@ -30,6 +30,7 @@ import { BenchmarkView, type BenchSubTab } from './components/BenchmarkView';
 import { ChristmasLights, ChristmasSnowCanvas } from './components/ChristmasEffects';
 import { CommandPalette } from './components/CommandPalette';
 import { DownloadsView } from './components/DownloadsView';
+import { MissingSensorBanner } from './components/MissingSensorBanner';
 import { MonitorView } from './components/MonitorView';
 import { OnboardingModal } from './components/OnboardingModal';
 import { OverlayView } from './components/OverlayView';
@@ -825,6 +826,12 @@ export default function App() {
               </div>
             ) : (
             <>
+            {isNativeDesktop && (
+              <MissingSensorBanner
+                snapshot={snapshot}
+                onOpenSensorHub={() => setActiveTab('sensors')}
+              />
+            )}
             {activeTab === 'monitor' && settings.uiMode === 'simple' && (
               <SimpleHomeView
                 snapshot={snapshot}

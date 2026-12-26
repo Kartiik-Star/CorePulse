@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag to build & publish (e.g. v0.3)"
+        description: "Release tag to build & save as draft (e.g. v0.3)"
         required: true
         default: "v0.3"
+      publish_release:
+        description: "Publish immediately? (Leave unchecked to save as Draft for testing)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -75,13 +80,13 @@ jobs:
           - id: "macos-arm64"
             platform: "macos-15"
             rust_target: "aarch64-apple-darwin"
-            tauri_args: "--target aarch64-apple-darwin"
+            tauri_args: "--target aarch64-apple-darwin --bundles app"
             cache_key: "macos-arm64"
             optional: true
           - id: "macos-intel"
             platform: "macos-15-intel"
             rust_target: "x86_64-apple-darwin"
-            tauri_args: "--target x86_64-apple-darwin"
+            tauri_args: "--target x86_64-apple-darwin --bundles app"
             cache_key: "macos-intel"
             optional: true
           - id: "linux"
@@ -129,10 +134,38 @@ jobs:
           npm run lint
           npm run build
 
+      - name: Fetch official signed PawnIO_setup.exe (Windows)
+        if: matrix.id == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "src-tauri/resources" | Out-Null
+          $dest = "src-tauri/resources/PawnIO_setup.exe"
+          $url = "https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe"
+          try {
+            Invoke-WebRequest -Uri $url -OutFile $dest -TimeoutSec 60 -UseBasicParsing
+            $bytes = [System.IO.File]::ReadAllBytes($dest)
+            if ($bytes.Length -lt 65536 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+              Write-Warning "Downloaded PawnIO_setup.exe failed PE header check; skipping bundle."
+              Remove-Item $dest -Force -ErrorAction SilentlyContinue
+            } else {
+              Write-Host "Bundling official signed PawnIO_setup.exe ($($bytes.Length) bytes) by namazso (GPL-2.0+)."
+              '{"bundle":{"resources":{"resources/PawnIO_setup.exe":"PawnIO_setup.exe"}}}' | Set-Content -Path "src-tauri/tauri.pawnio.json" -Encoding UTF8
+            }
+          } catch {
+            Write-Warning "Could not download PawnIO_setup.exe ($_); StatDeck will still build and link users to the official release."
+            Remove-Item $dest -Force -ErrorAction SilentlyContinue
+          }
+
       - name: Build Tauri desktop bundles
         env:
           CI: "true"
-        run: npx tauri build ${{ matrix.tauri_args }}
+        shell: bash
+        run: |
+          EXTRA_CFG=""
+          if [ -f "src-tauri/tauri.pawnio.json" ]; then
+            EXTRA_CFG="--config src-tauri/tauri.pawnio.json"
+          fi
+          npx tauri build $EXTRA_CFG ${{ matrix.tauri_args }}
 
       - name: Package & upload clean Windows assets
         if: matrix.id == 'windows'
@@ -157,15 +190,25 @@ jobs:
           $fPortable = "$out/StatDeck-$env:TAG-Windows-Portable.exe"
           $fHelper   = "$out/StatDeck-$env:TAG-Windows-Repair-Uninstall.ps1"
           $fSensors  = "$out/StatDeck-$env:TAG-Windows-Setup-Sensors.ps1"
+          $fNotices  = "$out/THIRD_PARTY_NOTICES.md"
 
           Copy-Item -Path $setup.FullName -Destination $fSetup -Force
           Copy-Item -Path $msi.FullName   -Destination $fMsi -Force
           Copy-Item -Path $bin.FullName   -Destination $fPortable -Force
           Copy-Item -Path "scripts/StatDeck-Repair-Uninstall.ps1" -Destination $fHelper -Force
           Copy-Item -Path "scripts/setup-windows-sensors.ps1" -Destination $fSensors -Force
+          Copy-Item -Path "THIRD_PARTY_NOTICES.md" -Destination $fNotices -Force
+
+          $uploadFiles = @($fSetup, $fMsi, $fPortable, $fHelper, $fSensors, $fNotices)
+          $fPawn = "src-tauri/resources/PawnIO_setup.exe"
+          if (Test-Path $fPawn) {
+            $fPawnOut = "$out/PawnIO_setup.exe"
+            Copy-Item -Path $fPawn -Destination $fPawnOut -Force
+            $uploadFiles += $fPawnOut
+          }
 
           for ($i = 1; $i -le 3; $i++) {
-            gh release upload "$env:TAG" $fSetup $fMsi $fPortable $fHelper $fSensors --repo "${{ github.repository }}" --clobber
+            gh release upload "$env:TAG" $uploadFiles --repo "${{ github.repository }}" --clobber
             if ($LASTEXITCODE -eq 0) { break }
             Write-Warning "Upload attempt $i failed, retrying in 5s..."
             Start-Sleep -Seconds 5
@@ -178,14 +221,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
-          mkdir -p release-assets
-          DMG=$(find "src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg" -maxdepth 1 -name "*.dmg" -type f | head -n 1)
+          set -euo pipefail
+          mkdir -p release-assets dmg-stage-arm64
           APP="src-tauri/target/${{ matrix.rust_target }}/release/bundle/macos/StatDeck.app"
 
-          if [ -z "$DMG" ] || [ ! -f "$DMG" ]; then
-            echo "::error::Missing Apple Silicon DMG bundle"
-            exit 1
-          fi
           if [ ! -d "$APP" ]; then
             echo "::error::Missing Apple Silicon StatDeck.app bundle"
             exit 1
@@ -196,7 +235,9 @@ jobs:
           F_HELP="release-assets/StatDeck-${TAG}-macOS-Uninstall.sh"
           F_SENS="release-assets/StatDeck-${TAG}-macOS-Setup-Sensors.sh"
 
-          cp "$DMG" "$F_DMG"
+          cp -R "$APP" dmg-stage-arm64/
+          ln -s /Applications dmg-stage-arm64/Applications
+          hdiutil create -volname "StatDeck" -srcfolder dmg-stage-arm64 -ov -format UDZO "$F_DMG"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$F_ZIP"
           cp "src-tauri/scripts/uninstall-macos.sh" "$F_HELP"
           cp "scripts/setup-macos-sensors.sh" "$F_SENS"
@@ -214,14 +255,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
-          mkdir -p release-assets
-          DMG=$(find "src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg" -maxdepth 1 -name "*.dmg" -type f | head -n 1)
+          set -euo pipefail
+          mkdir -p release-assets dmg-stage-intel
           APP="src-tauri/target/${{ matrix.rust_target }}/release/bundle/macos/StatDeck.app"
 
-          if [ -z "$DMG" ] || [ ! -f "$DMG" ]; then
-            echo "::error::Missing Intel Mac DMG bundle"
-            exit 1
-          fi
           if [ ! -d "$APP" ]; then
             echo "::error::Missing Intel Mac StatDeck.app bundle"
             exit 1
@@ -230,7 +267,9 @@ jobs:
           F_DMG="release-assets/StatDeck-${TAG}-macOS-Intel.dmg"
           F_ZIP="release-assets/StatDeck-${TAG}-macOS-Intel-Portable.zip"
 
-          cp "$DMG" "$F_DMG"
+          cp -R "$APP" dmg-stage-intel/
+          ln -s /Applications dmg-stage-intel/Applications
+          hdiutil create -volname "StatDeck" -srcfolder dmg-stage-intel -ov -format UDZO "$F_DMG"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$F_ZIP"
 
           for i in 1 2 3; do
@@ -322,5 +361,14 @@ jobs:
             gh release upload "$TAG" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
           fi
 
-          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
-          echo "Published StatDeck $TAG successfully!"
+          if [ "${{ inputs.publish_release }}" = "true" ]; then
+            gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+            echo "Published StatDeck $TAG successfully!"
+          else
+            IS_DRAFT=$(gh api "repos/${{ github.repository }}/releases/${REL_ID}" --jq '.draft')
+            if [ "$IS_DRAFT" = "true" ]; then
+              echo "Saved StatDeck $TAG as DRAFT for testing! Publish it manually from GitHub Releases when ready."
+            else
+              echo "Updated existing release $TAG (use a new tag like v0.3.1 next time for a fresh Draft)."
+            fi
+          fi

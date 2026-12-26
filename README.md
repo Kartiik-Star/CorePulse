@@ -1,5 +1,3 @@
-## StatDeck v0.3 are have some issue and is not currented listed in releases but v0.2 works flawlessly but with the old name, please be patent and thank you for your time. 
-
 # StatDeck v0.3
 
 **Free, open-source, privacy-first hardware monitor, benchmark suite, stress tester, and skinnable overlay studio for Windows 10/11, macOS (Apple Silicon & Intel), and Linux.**

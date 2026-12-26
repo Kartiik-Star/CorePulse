@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, Cpu, ExternalLink, RefreshCw, Search, Wrench } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Cpu, Download, ExternalLink, Play, RefreshCw, Search, Wrench } from 'lucide-react';
 import type { HardwareSnapshot } from '../types';
 import { filterCapabilityMatrix } from '../utils/capabilityMatrix';
 import {
   fetchHardwareSensorHub,
+  launchPawnioInstaller,
+  launchSensorHelper,
   openExternalUrl,
   type HardwareSensorHubReport,
   type SensorToolEntry,
@@ -50,9 +52,9 @@ function buildPlatformPreviewTools(snapshot: HardwareSnapshot): SensorToolEntry[
         id: 'win-pawnio',
         name: 'PawnIO Signed Sensor Driver',
         component: 'Modern Signed MSR / SuperIO Driver',
-        license: 'Open Source (Signed)',
+        license: 'GPL-2.0-or-later · namazso',
         status: 'missing',
-        detail: 'Modern signed replacement for legacy WinRing0 used by LibreHardwareMonitor & FanControl.',
+        detail: 'Official signed driver by namazso (GPL-2.0-or-later, github.com/namazso/PawnIO) used by LibreHardwareMonitor & FanControl.',
         detectedPath: null,
         downloadUrl: 'https://pawnio.eu/',
         oneLineCmd: 'winget install --id namazso.PawnIO -e',
@@ -158,10 +160,28 @@ export function SensorHubPanel({ snapshot }: SensorHubPanelProps) {
   const [report, setReport] = useState<HardwareSensorHubReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [launchNotice, setLaunchNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [launching, setLaunching] = useState(false);
   const [showMatrix, setShowMatrix] = useState(false);
   const [matrixQuery, setMatrixQuery] = useState('');
 
   const matrixRows = useMemo(() => filterCapabilityMatrix(matrixQuery), [matrixQuery]);
+
+  const handleLaunchLhm = async () => {
+    setLaunching(true);
+    setLaunchNotice(null);
+    const res = await launchSensorHelper();
+    setLaunchNotice({
+      ok: res.ok,
+      text: res.ok
+        ? 'LibreHardwareMonitor started. Enable Options → Remote Web Server → Run (port 8085), then click Re-scan.'
+        : res.message,
+    });
+    setLaunching(false);
+    if (res.ok) {
+      window.setTimeout(() => void refresh(), 2500);
+    }
+  };
 
   const refresh = async () => {
     if (!isNative) return;
@@ -290,18 +310,53 @@ export function SensorHubPanel({ snapshot }: SensorHubPanelProps) {
                 )}
               </div>
 
+              {launchNotice && tool.id === 'win-lhm' && (
+                <p
+                  className={`text-[11px] rounded-md px-2.5 py-1.5 border ${
+                    launchNotice.ok
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  {launchNotice.text}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E6ECF3]">
-                <span className="text-[10.5px] text-[#64748B] truncate max-w-[70%]">
+                <span className="text-[10.5px] text-[#64748B] truncate max-w-[60%]">
                   {tool.steps[0]}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(tool.downloadUrl)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B3F7A] hover:underline whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  Official Source
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {tool.id === 'win-pawnio' && isNative && tool.status !== 'active' && (
+                    <button
+                      type="button"
+                      onClick={() => void launchPawnioInstaller().then(() => window.setTimeout(() => void refresh(), 2500))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0E1D30] hover:bg-[#19304D] text-white text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="w-3 h-3" aria-hidden="true" />
+                      Install PawnIO
+                    </button>
+                  )}
+                  {tool.id === 'win-lhm' && isNative && tool.status === 'installed' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleLaunchLhm()}
+                      disabled={launching}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B3F7A] hover:bg-[#1652A8] text-white text-[10.5px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-60"
+                    >
+                      <Play className="w-3 h-3" aria-hidden="true" />
+                      {launching ? 'Starting…' : 'Launch LHM'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(tool.downloadUrl)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B3F7A] hover:underline whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    Official Source
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
           );

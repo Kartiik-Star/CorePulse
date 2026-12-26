@@ -205,6 +205,7 @@ mod win_pdh {
         cpu_perf_counter: *mut c_void,
         disk_read_counter: *mut c_void,
         disk_write_counter: *mut c_void,
+        thermal_counters: Vec<*mut c_void>,
         primed: bool,
     }
 
@@ -230,6 +231,21 @@ mod win_pdh {
             let write_path = to_wide(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
             let _ = unsafe { PdhAddEnglishCounterW(query, write_path.as_ptr(), 0, &mut disk_write_counter) };
 
+            // Optional zero-driver ACPI thermal zones (reported in Kelvin by Windows).
+            let mut thermal_counters = Vec::new();
+            for zone in [
+                r"\Thermal Zone Information(\_TZ.TZ00)\Temperature",
+                r"\Thermal Zone Information(\_TZ.TZ01)\Temperature",
+                r"\Thermal Zone Information(\_TZ.THRM)\Temperature",
+                r"\Thermal Zone Information(\_TZ.THM0)\Temperature",
+            ] {
+                let mut tc: *mut c_void = std::ptr::null_mut();
+                let zpath = to_wide(zone);
+                if unsafe { PdhAddEnglishCounterW(query, zpath.as_ptr(), 0, &mut tc) } == 0 && !tc.is_null() {
+                    thermal_counters.push(tc);
+                }
+            }
+
             // Prime first baseline sample immediately.
             let _ = unsafe { PdhCollectQueryData(query) };
 
@@ -238,6 +254,7 @@ mod win_pdh {
                 cpu_perf_counter,
                 disk_read_counter,
                 disk_write_counter,
+                thermal_counters,
                 primed: true,
             })
         }
@@ -261,18 +278,27 @@ mod win_pdh {
             }
         }
 
-        /// Returns (cpu_perf_pct, disk_read_mbs, disk_write_mbs)
-        pub fn sample(&mut self) -> (Option<f64>, Option<f64>, Option<f64>) {
+        /// Returns (cpu_perf_pct, disk_read_mbs, disk_write_mbs, acpi_temp_c)
+        pub fn sample(&mut self) -> (Option<f64>, Option<f64>, Option<f64>, Option<f64>) {
             if !self.primed || self.query.is_null() {
-                return (None, None, None);
+                return (None, None, None, None);
             }
             if unsafe { PdhCollectQueryData(self.query) } != 0 {
-                return (None, None, None);
+                return (None, None, None, None);
             }
             let cpu_perf = Self::read_double(self.cpu_perf_counter);
             let read_mbs = Self::read_double(self.disk_read_counter).map(|b| (b / 1_048_576.0 * 100.0).round() / 100.0);
             let write_mbs = Self::read_double(self.disk_write_counter).map(|b| (b / 1_048_576.0 * 100.0).round() / 100.0);
-            (cpu_perf, read_mbs, write_mbs)
+            let mut best_temp_c: Option<f64> = None;
+            for tc in &self.thermal_counters {
+                if let Some(k) = Self::read_double(*tc) {
+                    let c = if k > 200.0 { k - 273.15 } else { k };
+                    if c > 5.0 && c < 120.0 {
+                        best_temp_c = Some(best_temp_c.map_or(c, |p| p.max(c)));
+                    }
+                }
+            }
+            (cpu_perf, read_mbs, write_mbs, best_temp_c.map(|t| (t * 10.0).round() / 10.0))
         }
     }
 
@@ -284,6 +310,72 @@ mod win_pdh {
                 }
                 self.query = std::ptr::null_mut();
             }
+        }
+    }
+
+    /// Direct Win32 GetSystemTimes CPU % sampler matching Windows Task Manager accurately.
+    pub struct WinCpuUsageSampler {
+        prev_idle: u64,
+        prev_kernel: u64,
+        prev_user: u64,
+        has_prev: bool,
+    }
+
+    impl WinCpuUsageSampler {
+        pub fn new() -> Self {
+            Self {
+                prev_idle: 0,
+                prev_kernel: 0,
+                prev_user: 0,
+                has_prev: false,
+            }
+        }
+
+        pub fn sample(&mut self) -> Option<u32> {
+            #[repr(C)]
+            struct FileTime {
+                dw_low_date_time: u32,
+                dw_high_date_time: u32,
+            }
+            #[link(name = "kernel32")]
+            extern "system" {
+                fn GetSystemTimes(
+                    lp_idle_time: *mut FileTime,
+                    lp_kernel_time: *mut FileTime,
+                    lp_user_time: *mut FileTime,
+                ) -> i32;
+            }
+            let to_u64 = |ft: &FileTime| ((ft.dw_high_date_time as u64) << 32) | (ft.dw_low_date_time as u64);
+            let mut idle = FileTime { dw_low_date_time: 0, dw_high_date_time: 0 };
+            let mut kernel = FileTime { dw_low_date_time: 0, dw_high_date_time: 0 };
+            let mut user = FileTime { dw_low_date_time: 0, dw_high_date_time: 0 };
+            if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+                return None;
+            }
+            let cur_idle = to_u64(&idle);
+            let cur_kernel = to_u64(&kernel);
+            let cur_user = to_u64(&user);
+
+            let out = if self.has_prev {
+                let d_idle = cur_idle.saturating_sub(self.prev_idle);
+                let d_kernel = cur_kernel.saturating_sub(self.prev_kernel);
+                let d_user = cur_user.saturating_sub(self.prev_user);
+                let total = d_kernel.saturating_add(d_user);
+                if total > 0 {
+                    let busy = total.saturating_sub(d_idle);
+                    let pct = ((busy as f64 / total as f64) * 100.0).round().clamp(0.0, 100.0) as u32;
+                    Some(pct)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            self.prev_idle = cur_idle;
+            self.prev_kernel = cur_kernel;
+            self.prev_user = cur_user;
+            self.has_prev = true;
+            out
         }
     }
 }
@@ -308,9 +400,12 @@ struct MonitorState {
     first_poll_done: bool,
     #[cfg(target_os = "windows")]
     pdh: Option<win_pdh::WinPdhMonitor>,
+    #[cfg(target_os = "windows")]
+    win_cpu: win_pdh::WinCpuUsageSampler,
     cached_cpu_perf_pct: Option<f64>,
     cached_pdh_disk_read_mbs: Option<f64>,
     cached_pdh_disk_write_mbs: Option<f64>,
+    cached_acpi_temp_c: Option<f64>,
     cached_deep: sensor_hub::DeepSensorSnapshot,
     #[cfg(target_os = "linux")]
     rapl: probe::LinuxRaplSampler,
@@ -1092,9 +1187,12 @@ impl MonitorState {
             first_poll_done: false,
             #[cfg(target_os = "windows")]
             pdh: win_pdh::WinPdhMonitor::new(),
+            #[cfg(target_os = "windows")]
+            win_cpu: win_pdh::WinCpuUsageSampler::new(),
             cached_cpu_perf_pct: None,
             cached_pdh_disk_read_mbs: None,
             cached_pdh_disk_write_mbs: None,
+            cached_acpi_temp_c: None,
             cached_deep: sensor_hub::DeepSensorSnapshot::default(),
             #[cfg(target_os = "linux")]
             rapl: probe::LinuxRaplSampler::new(),
@@ -1111,11 +1209,16 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
     guard.sys.refresh_memory();
     guard.networks.refresh(true);
 
-    // Sample real Windows PDH Turbo Clock % & PhysicalDisk Read/Write bytes/sec.
+    // Sample real Windows PDH Turbo Clock %, PhysicalDisk Read/Write, ACPI thermal zones, and GetSystemTimes CPU %.
+    #[cfg(target_os = "windows")]
+    let exact_win_cpu_pct = guard.win_cpu.sample();
+    #[cfg(not(target_os = "windows"))]
+    let exact_win_cpu_pct: Option<u32> = None;
+
     #[cfg(target_os = "windows")]
     if guard.first_poll_done {
         if let Some(ref mut pdh) = guard.pdh {
-            let (cpu_perf, r_mbs, w_mbs) = pdh.sample();
+            let (cpu_perf, r_mbs, w_mbs, acpi_c) = pdh.sample();
             if cpu_perf.is_some() {
                 guard.cached_cpu_perf_pct = cpu_perf;
             }
@@ -1124,6 +1227,9 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
             }
             if w_mbs.is_some() {
                 guard.cached_pdh_disk_write_mbs = w_mbs;
+            }
+            if acpi_c.is_some() {
+                guard.cached_acpi_temp_c = acpi_c;
             }
         }
     }
@@ -1199,8 +1305,11 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
 
     let (sys_cpu_temp, sys_storage_temp, mut per_core_temps) = find_component_temps(&guard.components);
     let deep = guard.cached_deep.clone();
-    let cpu_package_temp_c = sys_cpu_temp.or(deep.cpu_package_temp_c);
-    let storage_temp_c = sys_storage_temp.or(deep.storage_temp_c);
+    let cpu_package_temp_c = deep
+        .cpu_package_temp_c
+        .or(sys_cpu_temp)
+        .or(guard.cached_acpi_temp_c);
+    let storage_temp_c = deep.storage_temp_c.or(sys_storage_temp);
     #[cfg(target_os = "linux")]
     let rapl_watts = guard.rapl.sample_watts();
     #[cfg(not(target_os = "linux"))]
@@ -1224,7 +1333,8 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
         .unwrap_or_else(|| "System Processor".to_string());
     let cpu_short_name = shorten_cpu_name(&cpu_name);
     let cpu_vendor = detected_vendor(&cpu_name).to_string();
-    let cpu_load_pct = guard.sys.global_cpu_usage().round().clamp(0.0, 100.0) as u32;
+    let cpu_load_pct = exact_win_cpu_pct
+        .unwrap_or_else(|| guard.sys.global_cpu_usage().round().clamp(0.0, 100.0) as u32);
 
     let raw_base_mhz = cpus.first().map(|c| c.frequency()).unwrap_or(0);
     let cpu_base_ghz = if raw_base_mhz > 0 {
@@ -1357,13 +1467,20 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
             "lhm_pawnio".to_string()
         } else if sys_cpu_temp.is_some() {
             "hwmon".to_string()
-        } else if deep.source_name.is_some() && cpu_package_temp_c.is_some() {
+        } else if deep.cpu_package_temp_c.is_some() && deep.source_name.is_some() {
             deep.source_name.clone().unwrap_or_else(|| "native".to_string())
+        } else if guard.cached_acpi_temp_c.is_some() {
+            "acpi_thermal".to_string()
         } else {
             "unavailable".to_string()
         },
-        cpu_temp_precision: if cpu_package_temp_c.is_some() {
+        cpu_temp_precision: if (deep.lhm_bridge_active && deep.cpu_package_temp_c.is_some())
+            || sys_cpu_temp.is_some()
+            || deep.cpu_package_temp_c.is_some()
+        {
             "hardware_sensor".to_string()
+        } else if guard.cached_acpi_temp_c.is_some() {
+            "os_estimate".to_string()
         } else {
             "unavailable".to_string()
         },
@@ -1453,7 +1570,26 @@ fn sample_telemetry(state: &Arc<Mutex<MonitorState>>) -> Result<NativeTelemetryP
     })
 }
 
-fn spawn_background_probe_loop(state: Arc<Mutex<MonitorState>>) {
+fn spawn_background_probe_loop(
+    state: Arc<Mutex<MonitorState>>,
+    latest_payload: Arc<Mutex<Option<NativeTelemetryPayload>>>,
+) {
+    // Dedicated 1s telemetry sampler so Main, Floating Overlay, and Phone HUD
+    // never collide or reset sysinfo/GetSystemTimes CPU deltas.
+    let tele_state = Arc::clone(&state);
+    let tele_latest = Arc::clone(&latest_payload);
+    std::thread::spawn(move || {
+        loop {
+            if let Ok(payload) = sample_telemetry(&tele_state) {
+                if let Ok(mut slot) = tele_latest.lock() {
+                    *slot = Some(payload);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1000));
+        }
+    });
+
+    // Dedicated slow probe loop for static OS metadata, NVIDIA, deep sensors (LHM/hwmon/macmon), and battery.
     std::thread::spawn(move || {
         let details = probe_static_details();
         let nvidia_bin = if let Ok(mut guard) = state.lock() {
@@ -1707,11 +1843,78 @@ fn current_phone_hud_status(rt: &AppRuntimeState) -> PhoneHudStatus {
 // =========================================================================
 #[tauri::command]
 fn get_native_telemetry(rt: tauri::State<'_, AppRuntimeState>) -> Result<NativeTelemetryPayload, String> {
+    // Serve cached snapshot from the single dedicated 1s background sampler (instant & contention-free).
+    if let Ok(latest) = rt.latest_payload.lock() {
+        if let Some(ref cached) = *latest {
+            return Ok(cached.clone());
+        }
+    }
     let payload = sample_telemetry(&rt.monitor)?;
     if let Ok(mut latest) = rt.latest_payload.lock() {
         *latest = Some(payload.clone());
     }
     Ok(payload)
+}
+
+#[tauri::command]
+fn launch_sensor_helper() -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(exe) = sensor_hub::detect_lhm_exe() {
+            Command::new(&exe)
+                .spawn()
+                .map_err(|e| format!("Failed to start LibreHardwareMonitor: {}", e))?;
+            return Ok(format!("Launched {}", exe));
+        }
+        return Err("LibreHardwareMonitor is not installed yet.".to_string());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Sensor helper launch is for Windows LibreHardwareMonitor.".to_string())
+    }
+}
+
+#[tauri::command]
+fn launch_pawnio_installer() -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(setup_path) = sensor_hub::detect_local_pawnio_setup() {
+            #[link(name = "shell32")]
+            extern "system" {
+                fn ShellExecuteW(
+                    hwnd: *mut core::ffi::c_void,
+                    operation: *const u16,
+                    file: *const u16,
+                    parameters: *const u16,
+                    directory: *const u16,
+                    show_cmd: i32,
+                ) -> isize;
+            }
+            let mut op: Vec<u16> = "runas".encode_utf16().collect();
+            op.push(0);
+            let mut wide_path: Vec<u16> = setup_path.encode_utf16().collect();
+            wide_path.push(0);
+            let code = unsafe {
+                ShellExecuteW(
+                    std::ptr::null_mut(),
+                    op.as_ptr(),
+                    wide_path.as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    1,
+                )
+            };
+            if code <= 32 {
+                return Err(format!("Could not start PawnIO_setup.exe (code {}).", code));
+            }
+            return Ok("Started local PawnIO_setup.exe installer.".to_string());
+        }
+        return Err("NO_LOCAL_SETUP".to_string());
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("PawnIO is a Windows sensor driver.".to_string())
+    }
 }
 
 #[tauri::command]
@@ -1961,7 +2164,7 @@ fn get_phone_hud_status(rt: tauri::State<'_, AppRuntimeState>) -> PhoneHudStatus
 }
 
 #[tauri::command]
-fn open_overlay_window(
+async fn open_overlay_window(
     app: tauri::AppHandle,
     rt: tauri::State<'_, AppRuntimeState>,
     settings_json: Option<String>,
@@ -1980,29 +2183,41 @@ fn open_overlay_window(
         return Ok(true);
     }
 
-    tauri::WebviewWindowBuilder::new(
+    log_startup_message("Creating floating overlay window (async)...");
+    let build_res = tauri::WebviewWindowBuilder::new(
         &app,
         "overlay",
         tauri::WebviewUrl::App("index.html".into()),
     )
     .initialization_script("window.__STATDECK_OVERLAY__ = true;")
     .title("StatDeck Overlay")
-    .inner_size(520.0, 128.0)
-    .min_inner_size(180.0, 52.0)
-    .position(32.0, 32.0)
+    .inner_size(520.0, 140.0)
+    .min_inner_size(200.0, 56.0)
+    .position(36.0, 36.0)
     .decorations(false)
     .transparent(true)
     .always_on_top(true)
     .skip_taskbar(true)
     .resizable(true)
-    .build()
-    .map_err(|e| format!("Could not open overlay window: {}", e))?;
+    .build();
 
-    Ok(true)
+    match build_res {
+        Ok(win) => {
+            let _ = win.show();
+            let _ = win.set_always_on_top(true);
+            log_startup_message("Floating overlay window created successfully.");
+            Ok(true)
+        }
+        Err(e) => {
+            let msg = format!("Could not open overlay window: {}", e);
+            log_startup_message(&msg);
+            Err(msg)
+        }
+    }
 }
 
 #[tauri::command]
-fn close_overlay_window(app: tauri::AppHandle) -> Result<bool, String> {
+async fn close_overlay_window(app: tauri::AppHandle) -> Result<bool, String> {
     if let Some(win) = app.get_webview_window("overlay") {
         win.close().map_err(|e| format!("Failed to close overlay: {}", e))?;
     }
@@ -2015,7 +2230,7 @@ fn is_overlay_open(app: tauri::AppHandle) -> bool {
 }
 
 #[tauri::command]
-fn set_overlay_click_through(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+async fn set_overlay_click_through(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("overlay") {
         win.set_ignore_cursor_events(enabled)
             .map_err(|e| format!("Failed to set click-through: {}", e))?;
@@ -2181,10 +2396,12 @@ pub fn run() {
 
     let monitor = Arc::new(Mutex::new(MonitorState::new()));
     let bg_monitor = Arc::clone(&monitor);
+    let latest_payload = Arc::new(Mutex::new(None));
+    let bg_latest = Arc::clone(&latest_payload);
 
     let runtime = AppRuntimeState {
         monitor,
-        latest_payload: Arc::new(Mutex::new(None)),
+        latest_payload,
         hud_running: Arc::new(AtomicBool::new(false)),
         hud_port: Arc::new(Mutex::new(9480)),
         overlay_settings_json: Arc::new(Mutex::new(None)),
@@ -2193,8 +2410,8 @@ pub fn run() {
     let result = tauri::Builder::default()
         .manage(runtime)
         .setup(move |_app| {
-            log_startup_message("Tauri setup complete; spawning lightweight background probe.");
-            spawn_background_probe_loop(bg_monitor);
+            log_startup_message("Tauri setup complete; spawning dedicated 1s telemetry & sensor probe loops.");
+            spawn_background_probe_loop(bg_monitor, bg_latest);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2202,6 +2419,8 @@ pub fn run() {
             get_native_specs,
             get_hardware_sensor_hub,
             get_capability_profile,
+            launch_sensor_helper,
+            launch_pawnio_installer,
             open_external_url,
             start_phone_hud,
             stop_phone_hud,

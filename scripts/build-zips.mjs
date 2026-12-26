@@ -275,6 +275,7 @@ function stageV03CrossPlatformSource() {
     'LICENSE',
     'PRIVACY.md',
     'README.md',
+    'THIRD_PARTY_NOTICES.md',
     'index.html',
     'metadata.json',
     'package.json',

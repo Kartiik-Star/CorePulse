@@ -119,6 +119,8 @@ export function FloatingOverlayWindow() {
   const gpuTempStr = gpu && gpu.tempC !== null ? formatTemperature(gpu.tempC, cfg.tempUnit) : '--';
   const cpuTempStr =
     data && data.cpuPackageTempC !== null ? formatTemperature(data.cpuPackageTempC, cfg.tempUnit) : null;
+  const cpuPowerStr =
+    data && data.cpuPowerW !== null ? `${Math.round(data.cpuPowerW)}W` : null;
   const gpuTempColor =
     gpu && gpu.tempC !== null
       ? gpu.tempC >= 80
@@ -211,7 +213,7 @@ export function FloatingOverlayWindow() {
               <div>
                 <div className="text-[9.5px] opacity-70" style={{ color: cfg.labelColor }}>CPU</div>
                 <div className="font-bold">
-                  {cpuTempStr ? `${cpuTempStr} · ` : ''}{data.cpuLoadPct}% · {data.cpuClockGhz.toFixed(2)}G
+                  {cpuTempStr ? `${cpuTempStr} · ` : ''}{data.cpuLoadPct}%{cpuPowerStr ? ` · ${cpuPowerStr}` : ''} · {data.cpuClockGhz.toFixed(2)}G
                 </div>
               </div>
             )}
@@ -244,7 +246,9 @@ export function FloatingOverlayWindow() {
             {cfg.showCpu && (
               <div className="flex justify-between gap-4">
                 <span style={{ color: cfg.labelColor }}>CPU</span>
-                <span className="font-bold">{cpuTempStr ? `${cpuTempStr} · ` : ''}{data.cpuLoadPct}% · {data.cpuClockGhz.toFixed(2)} GHz</span>
+                <span className="font-bold">
+                  {cpuTempStr ? `${cpuTempStr} · ` : ''}{data.cpuLoadPct}%{cpuPowerStr ? ` · ${cpuPowerStr}` : ''} · {data.cpuClockGhz.toFixed(2)} GHz
+                </span>
               </div>
             )}
             {cfg.showGpu && gpu && (
@@ -283,6 +287,7 @@ export function FloatingOverlayWindow() {
                   <span className="text-[10px] font-semibold" style={{ color: cfg.labelColor }}>CPU</span>
                   {cpuTempStr && <span className="font-bold">{cpuTempStr}</span>}
                   <span className="font-bold">{data.cpuLoadPct}%</span>
+                  {cpuPowerStr && <span className="text-[10px] opacity-80">{cpuPowerStr}</span>}
                   <span className="text-[10px] opacity-80">{data.cpuClockGhz.toFixed(2)}G</span>
                 </div>
               )}

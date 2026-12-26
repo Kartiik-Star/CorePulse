@@ -216,6 +216,28 @@ export function MonitorView({ snapshot, history, settings, onElevate, onExportCs
         </div>
       </div>
 
+      {/* Honest OS Kernel Sensor Note when CPU die temp or wattage requires a signed driver */}
+      {snapshot.isNative && (cpuTempMissing || cpuPowerMissing) && (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 px-4 py-2.5 rounded-xl bg-[#F1F6FC] border border-[#CBD9EC] text-[12px] text-[#1E3A5F]"
+        >
+          <ShieldCheck className="w-4 h-4 text-[#0B3F7A] shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="leading-snug">
+            <span className="font-semibold">
+              {cpuTempMissing && cpuPowerMissing
+                ? 'CPU die temp & package watts are locked by Windows.'
+                : cpuTempMissing
+                  ? 'CPU die temp is locked by Windows.'
+                  : 'CPU package watts are locked by Windows.'}
+            </span>{' '}
+            Standard Windows apps cannot read CPU MSR sensors directly. Open{' '}
+            <span className="font-semibold">Sensors &amp; Log → Hardware-Aware Sensor Hub</span>{' '}
+            to enable <span className="font-semibold">LibreHardwareMonitor + PawnIO</span> (port 8085) for real CPU temps, wattage, and fan RPM.
+          </p>
+        </div>
+      )}
+
       {/* Live Rolling Telemetry Area Chart */}
       {!settings.simulateNonAdmin && (
         <TelemetryChart

@@ -47,6 +47,7 @@ pub struct HardwareSensorHubReport {
     pub deep_source_active: Option<String>,
     pub lhm_bridge_active: bool,
     pub pawnio_installed: bool,
+    pub local_pawnio_setup_found: bool,
     pub tools: Vec<SensorToolEntry>,
 }
 
@@ -106,7 +107,28 @@ pub fn detect_pawnio_installed() -> Option<String> {
             r"C:\Windows\System32\drivers\PawnIO.sys",
             r"C:\Program Files\PawnIO\PawnIOUtil.exe",
             r"C:\Program Files\PawnIO\PawnIO.sys",
+            r"C:\Program Files (x86)\PawnIO\PawnIOUtil.exe",
+            r"C:\Program Files (x86)\PawnIO\PawnIO.sys",
         ])
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+pub fn detect_local_pawnio_setup() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                let local_setup = dir.join("PawnIO_setup.exe");
+                if local_setup.is_file() {
+                    return Some(local_setup.to_string_lossy().to_string());
+                }
+            }
+        }
+        None
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -210,7 +232,11 @@ fn walk_lhm_node(node: &serde_json::Value, parent_hint: &str, out: &mut DeepSens
     if !val_str.is_empty() && val_str != "-" {
         if let Some(num) = parse_lhm_number(val_str) {
             if val_str.contains("°C") && num > 0.0 && num <= 130.0 {
-                if lower_text.contains("cpu package") || lower_text.contains("tctl/tdie") || lower_text.contains("core (tctl") {
+                if lower_text.contains("cpu package")
+                    || lower_text.contains("tctl/tdie")
+                    || lower_text.contains("core (tctl")
+                    || (lower_parent.contains("cpu") && (lower_text == "core max" || lower_text == "core average"))
+                {
                     out.cpu_package_temp_c = Some(out.cpu_package_temp_c.map_or(num, |prev| prev.max(num)));
                 } else if (lower_text.starts_with("cpu core #") || lower_text.starts_with("p-core #") || lower_text.starts_with("e-core #")) && !lower_text.contains("distance") {
                     let digits: String = lower_text.chars().filter(|c| c.is_ascii_digit()).collect();
@@ -225,7 +251,10 @@ fn walk_lhm_node(node: &serde_json::Value, parent_hint: &str, out: &mut DeepSens
                     out.gpu_temp_fallback_c = Some(num);
                 }
             } else if val_str.contains(" W") && num >= 0.0 && num < 1000.0 {
-                if lower_text.contains("cpu package") || lower_text == "package" {
+                if lower_text.contains("cpu package")
+                    || lower_text == "package"
+                    || (lower_parent.contains("cpu") && lower_text.contains("package"))
+                {
                     out.cpu_power_w = Some(num);
                 } else if lower_text.contains("gpu package") || lower_text.contains("gpu board") {
                     out.gpu_power_fallback_w = Some(num);
@@ -246,22 +275,64 @@ fn walk_lhm_node(node: &serde_json::Value, parent_hint: &str, out: &mut DeepSens
     }
 }
 
+#[allow(dead_code)]
+fn decode_http_chunked(data: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(data.len());
+    let mut pos = 0;
+    while pos < data.len() {
+        let line_end = data[pos..].windows(2).position(|w| w == b"\r\n")?;
+        let size_line = std::str::from_utf8(&data[pos..pos + line_end]).ok()?.trim();
+        let size_hex = size_line.split(';').next()?.trim();
+        let chunk_size = usize::from_str_radix(size_hex, 16).ok()?;
+        pos += line_end + 2;
+        if chunk_size == 0 {
+            return Some(out);
+        }
+        if pos + chunk_size > data.len() {
+            return None;
+        }
+        out.extend_from_slice(&data[pos..pos + chunk_size]);
+        pos += chunk_size;
+        if pos + 2 <= data.len() && &data[pos..pos + 2] == b"\r\n" {
+            pos += 2;
+        }
+    }
+    Some(out)
+}
+
 /// Non-blocking 150ms probe of optional local LibreHardwareMonitor Remote Web Server
-/// (works seamlessly with PawnIO signed driver on Windows for real CPU die temp, W, NVMe temp, and fan RPM).
+/// (supports IPv4/IPv6 and chunked HTTP transfer encoding).
 #[allow(dead_code)]
 pub fn probe_lhm_http() -> Option<DeepSensorSnapshot> {
-    let addr: SocketAddr = "127.0.0.1:8085".parse().ok()?;
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(150)).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(350)));
+    let candidates = ["127.0.0.1:8085", "[::1]:8085"];
+    let mut stream = None;
+    for host in candidates {
+        if let Ok(addr) = host.parse::<SocketAddr>() {
+            if let Ok(s) = TcpStream::connect_timeout(&addr, Duration::from_millis(160)) {
+                stream = Some(s);
+                break;
+            }
+        }
+    }
+    let mut stream = stream?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(450)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(200)));
 
     let req = b"GET /data.json HTTP/1.1\r\nHost: 127.0.0.1:8085\r\nConnection: close\r\n\r\n";
     stream.write_all(req).ok()?;
 
     let mut raw = Vec::with_capacity(65536);
-    let _ = stream.take(2 * 1024 * 1024).read_to_end(&mut raw);
+    let _ = stream.take(4 * 1024 * 1024).read_to_end(&mut raw);
     let sep = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
-    let body = &raw[(sep + 4)..];
+    let headers = String::from_utf8_lossy(&raw[..sep]).to_lowercase();
+    let body_raw = &raw[(sep + 4)..];
+    let decoded_owned;
+    let body: &[u8] = if headers.contains("transfer-encoding: chunked") {
+        decoded_owned = decode_http_chunked(body_raw)?;
+        &decoded_owned
+    } else {
+        body_raw
+    };
     let json: serde_json::Value = serde_json::from_slice(body).ok()?;
 
     let mut snap = DeepSensorSnapshot {
@@ -477,12 +548,12 @@ pub fn build_sensor_hub_report(
             id: "win-pawnio".to_string(),
             name: "PawnIO Signed Sensor Driver".to_string(),
             component: "Safe Modern MSR / SuperIO Kernel Driver".to_string(),
-            license: "Open Source (Signed)".to_string(),
+            license: "GPL-2.0-or-later · namazso (Official Signed)".to_string(),
             status: if pawnio_path.is_some() { "active" } else { "missing" }.to_string(),
             detail: if pawnio_path.is_some() {
-                "Detected PawnIO driver on Windows — modern signed replacement for WinRing0.".to_string()
+                "Detected official signed PawnIO driver by namazso (GPL-2.0-or-later) — safe Defender-friendly replacement for WinRing0.".to_string()
             } else {
-                "Optional modern signed driver used by LibreHardwareMonitor & FanControl instead of legacy WinRing0 (Windows Defender friendly).".to_string()
+                "Official signed kernel driver by namazso (GPL-2.0-or-later, pawnio.eu) used by LibreHardwareMonitor & FanControl instead of WinRing0.".to_string()
             },
             detected_path: pawnio_path.clone(),
             download_url: "https://pawnio.eu/".to_string(),
@@ -740,6 +811,7 @@ pub fn build_sensor_hub_report(
         deep_source_active: deep.source_name.clone(),
         lhm_bridge_active: deep.lhm_bridge_active,
         pawnio_installed: pawnio_path.is_some(),
+        local_pawnio_setup_found: detect_local_pawnio_setup().is_some(),
         tools,
     }
 }

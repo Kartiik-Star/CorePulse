@@ -142,6 +142,7 @@ export interface HardwareSensorHubReport {
   deepSourceActive: string | null;
   lhmBridgeActive: boolean;
   pawnioInstalled: boolean;
+  localPawnioSetupFound?: boolean;
   tools: SensorToolEntry[];
 }
 
@@ -193,6 +194,41 @@ export async function fetchCapabilityProfile(): Promise<CapabilityProfile | null
     return await invoke<CapabilityProfile>('get_capability_profile');
   } catch {
     return null;
+  }
+}
+
+export async function launchSensorHelper(): Promise<{ ok: boolean; message: string }> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return { ok: false, message: 'Available in the StatDeck desktop app.' };
+  try {
+    const message = await invoke<string>('launch_sensor_helper');
+    return { ok: true, message };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export const PAWNIO_RELEASES_URL = 'https://github.com/namazso/PawnIO.Setup/releases/latest';
+
+export async function launchPawnioInstaller(): Promise<{ ok: boolean; openedBrowser: boolean; message: string }> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    await openExternalUrl(PAWNIO_RELEASES_URL);
+    return { ok: true, openedBrowser: true, message: 'Opened PawnIO official releases page.' };
+  }
+  try {
+    const message = await invoke<string>('launch_pawnio_installer');
+    return { ok: true, openedBrowser: false, message };
+  } catch (err) {
+    const txt = err instanceof Error ? err.message : String(err);
+    await openExternalUrl(PAWNIO_RELEASES_URL);
+    return {
+      ok: true,
+      openedBrowser: true,
+      message: txt === 'NO_LOCAL_SETUP'
+        ? 'Opened PawnIO official releases page. Download & run PawnIO_setup.exe, then click Re-check.'
+        : 'Opened PawnIO official releases page.',
+    };
   }
 }
 
