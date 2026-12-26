@@ -25,9 +25,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'windows',
     title: 'Windows 10 / 11',
     subtitle: 'x64 · Desktop & Laptop',
-    packageFormat: 'StatDeck-Multi.exe (recommended) / .msi for IT',
-    backendApi: 'NVML · WMI/ACPI · sysinfo · Disks & Net I/O',
-    status: 'Install · Update · Repair · 2-Folder Uninstall',
+    packageFormat: 'Windows-Setup.exe · Portable.exe · IT.msi',
+    backendApi: 'Win32 Power · Registry · NVML · sysinfo',
+    status: 'Install · Update · Repair · Portable · 2-Folder Uninstall',
     presetId: 'i7-13700k',
     icon: Monitor,
   },
@@ -35,9 +35,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-arm',
     title: 'macOS Apple Silicon',
     subtitle: 'M1 / M2 / M3 / M4 · macOS 13+',
-    packageFormat: 'StatDeck_0.3.0_aarch64.dmg (native ARM64)',
+    packageFormat: 'macOS-AppleSilicon.dmg · Portable.zip',
     backendApi: 'sysinfo · IOKit / SMC read-only',
-    status: 'v0.3 Native Apple Silicon Build',
+    status: 'v0.3 Native ARM64 + Portable',
     presetId: 'apple-m4-pro',
     icon: Laptop,
   },
@@ -45,9 +45,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'macos-intel',
     title: 'macOS Intel',
     subtitle: 'x86_64 MacBook & iMac · macOS 12+',
-    packageFormat: 'StatDeck_0.3.0_x64.dmg (native x86_64)',
+    packageFormat: 'macOS-Intel.dmg · Portable.zip',
     backendApi: 'sysinfo · AppleSMC / IOKit read-only',
-    status: 'v0.3 Native Intel Mac Build',
+    status: 'v0.3 Native x86_64 + Portable',
     presetId: 'mac-intel-i9',
     icon: Cpu,
   },
@@ -55,9 +55,9 @@ const PLATFORMS: PlatformCard[] = [
     id: 'linux',
     title: 'Linux (All Distros)',
     subtitle: 'Ubuntu · Fedora · Arch · SteamOS',
-    packageFormat: '.AppImage (best for all) / .deb / .rpm',
+    packageFormat: 'Linux-Portable.AppImage · .deb · .rpm',
     backendApi: 'sysfs hwmon · NVML · /proc · sysinfo',
-    status: 'v0.3 Cross-Platform · GitHub Releases',
+    status: 'v0.3 Portable AppImage + Native Packages',
     presetId: 'linux-7950x',
     icon: Terminal,
   },
@@ -226,27 +226,27 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">Windows (StatDeck-Multi.exe)</div>
+            <div className="font-bold text-[#0E1D30]">Windows (Setup · Portable · IT MSI)</div>
             <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. C:\Program Files\StatDeck</div>
             <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. %LOCALAPPDATA%\io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
-              Helper: <span className="font-mono">scripts/StatDeck-Repair-Uninstall.ps1</span>
+              Helper: <span className="font-mono">StatDeck-v0.3-Windows-Repair-Uninstall.ps1</span>
             </div>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">macOS (ARM64 &amp; Intel DMG)</div>
+            <div className="font-bold text-[#0E1D30]">macOS (DMG &amp; Portable ZIP)</div>
             <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /Applications/StatDeck.app</div>
             <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/Library/Application Support/io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
-              Helper: <span className="font-mono">src-tauri/scripts/uninstall-macos.sh</span>
+              Helper: <span className="font-mono">StatDeck-v0.3-macOS-Uninstall.sh</span>
             </div>
           </div>
           <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5">
-            <div className="font-bold text-[#0E1D30]">Linux (.AppImage / .deb / .rpm)</div>
-            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /usr/bin/statdeck (or AppImage path)</div>
+            <div className="font-bold text-[#0E1D30]">Linux (AppImage · .deb · .rpm)</div>
+            <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">1. /usr/bin/statdeck (or Portable.AppImage)</div>
             <div className="font-mono text-[10.5px] text-[#0B3F7A] break-all">2. ~/.local/share/io.github.kartiikstar.statdeck</div>
             <div className="text-[11px] text-[#64748B] pt-1">
-              Helper: <span className="font-mono">src-tauri/scripts/uninstall-linux.sh</span>
+              Helper: <span className="font-mono">StatDeck-v0.3-Linux-Uninstall.sh</span>
             </div>
           </div>
         </div>
@@ -257,7 +257,7 @@ export function DownloadsView({ onSelectPreset }: DownloadsViewProps) {
         <h3 className="text-[13.5px] font-bold text-[#0E1D30]">v0.3 Native Desktop Architecture (Tauri 2 + Rust)</h3>
         <p className="leading-relaxed">
           StatDeck v0.3 runs on a native <strong>Tauri 2 + Rust</strong> desktop engine built separately for{' '}
-          <strong>Windows 10/11 (StatDeck-Multi.exe / .msi), macOS Apple Silicon (aarch64), macOS Intel (x86_64), and Linux (.AppImage / .deb / .rpm)</strong>. It reads real CPU, memory, storage volumes, disk/network I/O, running processes, uptime, GPU (NVML), and battery sensors with zero simulated fallbacks in the desktop app, plus native Always-on-Top window control.
+          <strong>Windows 10/11 (Setup, Portable &amp; IT MSI), macOS Apple Silicon (DMG &amp; Portable ZIP), macOS Intel (DMG &amp; Portable ZIP), and Linux (Portable AppImage, .deb &amp; .rpm)</strong>. It uses zero PowerShell loops and direct Win32/OS read-only sensors for instant startup even on older dual-core PCs, plus a native error dialog and <span className="font-mono">SHA256SUMS.txt</span> on every release.
         </p>
       </section>
 

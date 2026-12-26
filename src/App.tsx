@@ -193,8 +193,16 @@ export default function App() {
           setNativeError(err instanceof Error ? err.message : 'Unable to reach native hardware sensors.');
         }
       });
+    const specRefreshTimer = window.setTimeout(() => {
+      fetchNativeSpecs()
+        .then((specs) => {
+          if (active && specs) setNativeSpecs(specs);
+        })
+        .catch(() => {});
+    }, 3000);
     return () => {
       active = false;
+      window.clearTimeout(specRefreshTimer);
     };
   }, [isNativeDesktop]);
 
@@ -235,6 +243,8 @@ export default function App() {
         fetchNativeTelemetry()
           .then((payload) => {
             if (!payload) return;
+            setNativeError(null);
+            setNativeReady(true);
             setSnapshot((prev) => {
               const next = nativePayloadToSnapshot(payload, prev);
               setHistory((h) => appendHistorySample(h, snapshotToSample(next)));
@@ -652,7 +662,7 @@ export default function App() {
 
           {/* Main Scrollable Viewport */}
           <main className="flex-1 px-4 sm:px-7 py-5 overflow-y-auto">
-            {isNativeDesktop && !nativeReady && activeTab !== 'settings' && activeTab !== 'downloads' ? (
+            {isNativeDesktop && !nativeReady && (activeTab === 'monitor' || activeTab === 'sensors') ? (
               <div className="bg-white rounded-xl border border-[#DCE3EC] py-16 px-6 text-center space-y-3">
                 <div className="text-[14px] font-bold text-[#0E1D30]">
                   {nativeError ? 'Could not read native hardware sensors' : 'Reading live hardware sensors…'}

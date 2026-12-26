@@ -136,7 +136,11 @@ export function nativePayloadToSnapshot(
       ? updateStatTracker(prev.cpuPackageTempStats, pkgTemp)
       : createStatTracker(pkgTemp);
 
-  const cores = payload.cores.map((c) => {
+  const rawCores = Array.isArray(payload.cores) ? payload.cores : [];
+  const rawGpus = Array.isArray(payload.gpus) ? payload.gpus : [];
+  const rawBattery = payload.battery ?? { present: false, percent: 100, charging: true, dischargeW: 0 };
+
+  const cores = rawCores.map((c) => {
     const t = c.tempC ?? payload.cpuPackageTempC ?? 0;
     const prevCore = prevIsNative ? prev?.cores.find((pc) => pc.id === c.id) : undefined;
     return {
@@ -150,7 +154,7 @@ export function nativePayloadToSnapshot(
     };
   });
 
-  const gpus = payload.gpus.map((g) => {
+  const gpus = rawGpus.map((g) => {
     const t = g.tempC ?? 0;
     const prevGpu = prevIsNative ? prev?.gpus.find((pg) => pg.id === g.id) : undefined;
     return {
@@ -183,7 +187,7 @@ export function nativePayloadToSnapshot(
     cpuLoadPct: payload.cpuLoadPct,
     storageTempC: payload.storageTempC ?? 0,
     fanRpm: payload.fanRpm ?? 0,
-    hasPerCoreTemps: payload.cores.some((c) => c.tempC !== null),
+    hasPerCoreTemps: rawCores.some((c) => c.tempC !== null),
     isUnifiedMemory: payload.isUnifiedMemory,
     cores,
     gpus,
@@ -193,10 +197,10 @@ export function nativePayloadToSnapshot(
       loadPct: payload.memLoadPct,
     },
     battery: {
-      present: payload.battery.present,
-      percent: payload.battery.percent,
-      charging: payload.battery.charging,
-      dischargeW: payload.battery.dischargeW,
+      present: rawBattery.present,
+      percent: rawBattery.percent,
+      charging: rawBattery.charging,
+      dischargeW: rawBattery.dischargeW,
       remainingMinutes: 0,
     },
     fps: null,
@@ -206,7 +210,7 @@ export function nativePayloadToSnapshot(
     isNative: true,
     cpuTempAvailable: payload.cpuPackageTempC !== null,
     cpuPowerAvailable: payload.cpuPowerW !== null,
-    gpuTempAvailable: payload.gpus.some((g) => g.tempC !== null),
+    gpuTempAvailable: rawGpus.some((g) => g.tempC !== null),
     storageTempAvailable: payload.storageTempC !== null,
     fanRpmAvailable: payload.fanRpm !== null,
     netRxKbps: payload.netRxKbps,

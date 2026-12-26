@@ -129,8 +129,9 @@ function Find-BundledInstaller {
   $here = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
   $parent = Split-Path -Parent $here
   $dl = Join-Path $env:USERPROFILE 'Downloads'
-  $searchDirs = @($here, $parent, $dl) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
-  foreach ($pat in @('StatDeck-Multi.exe', 'StatDeck*setup*.exe')) {
+  $oneDl = Join-Path $env:USERPROFILE 'OneDrive\Downloads'
+  $searchDirs = @($here, $parent, $dl, $oneDl) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique
+  foreach ($pat in @('StatDeck*-Windows-Setup*.exe', 'StatDeck-Multi.exe', 'StatDeck*setup*.exe')) {
     foreach ($d in $searchDirs) {
       $candidates = Get-ChildItem -Path $d -Filter $pat -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending
       if ($candidates -and $candidates.Count -gt 0) { return $candidates[0].FullName }
@@ -150,9 +151,9 @@ function Invoke-RepairOrUpdate([string]$Mode) {
     Remove-Item -LiteralPath (Join-Path $DataDir 'EBWebView') -Recurse -Force -ErrorAction SilentlyContinue
   }
   if ($Mode -eq 'update') {
-    return "WebView2 cache refreshed. Place StatDeck-Multi.exe next to this script (or in Downloads) and click again to update."
+    return "WebView2 cache refreshed. Place StatDeck-v0.3-Windows-Setup.exe next to this script (or in Downloads) and click again to update."
   }
-  return "WebView2 cache cleared & repaired. Run StatDeck-Multi.exe if app binaries also need replacing."
+  return "WebView2 cache cleared & repaired. Run StatDeck-v0.3-Windows-Setup.exe if app binaries also need replacing."
 }
 
 function Invoke-CleanUninstall([bool]$KeepData) {
@@ -431,6 +432,18 @@ $btnUninstall.Add_Click({
   }
   $res = [System.Windows.MessageBox]::Show($prompt, 'StatDeck Clean Uninstall', 'YesNo', 'Question')
   if ($res -eq 'Yes') {
+    if (-not (Test-IsAdmin) -and (Test-Path -LiteralPath $ProgramFilesInstall) -and $PSCommandPath) {
+      $elevAction = if ($wipeAll) { 'uninstall-all' } else { 'uninstall-keep-data' }
+      try {
+        Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Action', $elevAction, '-PackageVersion', $PackageVersion) -Verb RunAs -Wait
+        $txtStatus.Text = if ($wipeAll) { 'Complete uninstall finished (elevated).' } else { 'App files removed (elevated). Saved settings kept.' }
+        Refresh-UiState
+        return
+      } catch {
+        $txtStatus.Text = 'Administrator prompt was canceled. Nothing was uninstalled.'
+        return
+      }
+    }
     $msg = Invoke-CleanUninstall (-not $wipeAll)
     $txtStatus.Text = $msg
     Refresh-UiState

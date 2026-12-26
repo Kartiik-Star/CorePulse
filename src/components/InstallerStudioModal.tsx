@@ -151,7 +151,7 @@ export function InstallerStudioModal({ open, onClose }: InstallerStudioModalProp
             <div>
               <h2 className="text-[17px] font-bold text-[#0E1D30]">Custom Setup, Update &amp; Repair</h2>
               <p className="text-[11.5px] text-[#64748B]">
-                Preview every installer state of <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">StatDeck-Multi.exe</code> &amp; <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">StatDeck-Repair-Uninstall.ps1</code>.
+                Preview every installer state of <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">StatDeck-v0.3-Windows-Setup.exe</code> &amp; <code className="font-mono text-[10.5px] text-[#0E1D30] bg-[#E2E8F0]/70 px-1 py-0.5 rounded">Repair-Uninstall.ps1</code>.
               </p>
             </div>
             <button

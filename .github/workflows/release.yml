@@ -1,4 +1,4 @@
-name: Release StatDeck v0.3 Desktop
+name: Release StatDeck Desktop (Win · Mac · Linux)
 
 on:
   push:
@@ -7,14 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release tag to create (e.g. v0.3)"
+        description: "Release tag to build & publish (e.g. v0.3)"
         required: true
         default: "v0.3"
 
+permissions:
+  contents: write
+
 jobs:
   create-release:
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.prep.outputs.tag_name }}
@@ -23,7 +24,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare GitHub Release
+      - name: Create or reuse GitHub Release
         id: prep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -34,14 +35,21 @@ jobs:
             TAG="${{ github.ref_name }}"
           fi
           echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
-          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --repo "${{ github.repository }}" \
+              --title "StatDeck $TAG — Windows, macOS & Linux" \
+              --notes-file .github/RELEASE_NOTES.md
+          else
             gh release create "$TAG" \
               --repo "${{ github.repository }}" \
               --target "${{ github.sha }}" \
               --draft \
-              --title "StatDeck $TAG — Cross-Platform Release (Win · Mac · Linux)" \
+              --title "StatDeck $TAG — Windows, macOS & Linux" \
               --notes-file .github/RELEASE_NOTES.md
           fi
+
           REL_ID=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)
           if [ -z "$REL_ID" ]; then
             REL_ID=$(gh api "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
@@ -61,21 +69,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "windows-latest"
+          - id: "windows"
+            platform: "windows-latest"
             rust_target: "x86_64-pc-windows-msvc"
-            args: ""
+            tauri_args: ""
             cache_key: "windows-x64"
-          - platform: "macos-15"
+          - id: "macos-arm64"
+            platform: "macos-15"
             rust_target: "aarch64-apple-darwin"
-            args: "--target aarch64-apple-darwin"
+            tauri_args: "--target aarch64-apple-darwin"
             cache_key: "macos-arm64"
-          - platform: "macos-15-intel"
+          - id: "macos-intel"
+            platform: "macos-15-intel"
             rust_target: "x86_64-apple-darwin"
-            args: "--target x86_64-apple-darwin"
+            tauri_args: "--target x86_64-apple-darwin"
             cache_key: "macos-intel"
-          - platform: "ubuntu-22.04"
+          - id: "linux"
+            platform: "ubuntu-22.04"
             rust_target: "x86_64-unknown-linux-gnu"
-            args: ""
+            tauri_args: ""
             cache_key: "linux-x64"
 
     runs-on: ${{ matrix.platform }}
@@ -102,7 +114,7 @@ jobs:
           shared-key: ${{ matrix.cache_key }}
 
       - name: Install Linux WebKit dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: matrix.id == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
@@ -110,53 +122,186 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Build Tauri app and upload release assets
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI: "true"
-        with:
-          releaseId: ${{ needs.create-release.outputs.release_id }}
-          releaseDraft: true
-          args: ${{ matrix.args }}
+      - name: Verify frontend TypeScript & web build
+        run: |
+          npm run lint
+          npm run build
 
-      - name: Upload StatDeck-Multi.exe alias (Windows)
-        if: matrix.platform == 'windows-latest'
+      - name: Build Tauri desktop bundles
+        env:
+          CI: "true"
+        run: npx tauri build ${{ matrix.tauri_args }}
+
+      - name: Package & upload clean Windows assets
+        if: matrix.id == 'windows'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
+          $out = "release-assets"
+          New-Item -ItemType Directory -Force $out | Out-Null
+
           $setup = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" -File | Select-Object -First 1
-          if (-not $setup) { throw "Could not find built NSIS setup.exe in src-tauri/target/release/bundle/nsis" }
-          Copy-Item -Path $setup.FullName -Destination "StatDeck-Multi.exe" -Force
+          $msi   = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -File | Select-Object -First 1
+          $bin   = Get-ChildItem -Path "src-tauri/target/release" -File | Where-Object { $_.Name -ieq "statdeck.exe" } | Select-Object -First 1
+
+          if (-not $setup) { throw "Missing NSIS setup installer in src-tauri/target/release/bundle/nsis" }
+          if (-not $msi)   { throw "Missing MSI installer in src-tauri/target/release/bundle/msi" }
+          if (-not $bin)   { throw "Missing standalone executable statdeck.exe in src-tauri/target/release" }
+
+          $fSetup    = "$out/StatDeck-$env:TAG-Windows-Setup.exe"
+          $fMsi      = "$out/StatDeck-$env:TAG-Windows-IT.msi"
+          $fPortable = "$out/StatDeck-$env:TAG-Windows-Portable.exe"
+          $fHelper   = "$out/StatDeck-$env:TAG-Windows-Repair-Uninstall.ps1"
+
+          Copy-Item -Path $setup.FullName -Destination $fSetup -Force
+          Copy-Item -Path $msi.FullName   -Destination $fMsi -Force
+          Copy-Item -Path $bin.FullName   -Destination $fPortable -Force
+          Copy-Item -Path "scripts/StatDeck-Repair-Uninstall.ps1" -Destination $fHelper -Force
+
           for ($i = 1; $i -le 3; $i++) {
-            gh release upload "${{ needs.create-release.outputs.tag_name }}" "StatDeck-Multi.exe" "scripts/StatDeck-Repair-Uninstall.ps1" --repo "${{ github.repository }}" --clobber
+            gh release upload "$env:TAG" $fSetup $fMsi $fPortable $fHelper --repo "${{ github.repository }}" --clobber
             if ($LASTEXITCODE -eq 0) { break }
             Write-Warning "Upload attempt $i failed, retrying in 5s..."
             Start-Sleep -Seconds 5
           }
-          if ($LASTEXITCODE -ne 0) { throw "Failed to upload StatDeck-Multi.exe after 3 attempts" }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload Windows release assets." }
 
-      - name: Upload macOS cleanup helper
-        if: matrix.platform == 'macos-15'
+      - name: Package & upload clean macOS Apple Silicon assets
+        if: matrix.id == 'macos-arm64'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
-          chmod +x src-tauri/scripts/uninstall-macos.sh
+          mkdir -p release-assets
+          DMG=$(find "src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg" -maxdepth 1 -name "*.dmg" -type f | head -n 1)
+          APP="src-tauri/target/${{ matrix.rust_target }}/release/bundle/macos/StatDeck.app"
+
+          if [ -z "$DMG" ] || [ ! -f "$DMG" ]; then
+            echo "::error::Missing Apple Silicon DMG bundle"
+            exit 1
+          fi
+          if [ ! -d "$APP" ]; then
+            echo "::error::Missing Apple Silicon StatDeck.app bundle"
+            exit 1
+          fi
+
+          F_DMG="release-assets/StatDeck-${TAG}-macOS-AppleSilicon.dmg"
+          F_ZIP="release-assets/StatDeck-${TAG}-macOS-AppleSilicon-Portable.zip"
+          F_HELP="release-assets/StatDeck-${TAG}-macOS-Uninstall.sh"
+
+          cp "$DMG" "$F_DMG"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$F_ZIP"
+          cp "src-tauri/scripts/uninstall-macos.sh" "$F_HELP"
+          chmod +x "$F_HELP"
+
           for i in 1 2 3; do
-            gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-macos.sh --repo "${{ github.repository }}" --clobber && exit 0
+            gh release upload "$TAG" "$F_DMG" "$F_ZIP" "$F_HELP" --repo "${{ github.repository }}" --clobber && exit 0
             sleep 5
           done
           exit 1
 
-      - name: Upload Linux cleanup helper
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Package & upload clean macOS Intel assets
+        if: matrix.id == 'macos-intel'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
-          chmod +x src-tauri/scripts/uninstall-linux.sh
+          mkdir -p release-assets
+          DMG=$(find "src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg" -maxdepth 1 -name "*.dmg" -type f | head -n 1)
+          APP="src-tauri/target/${{ matrix.rust_target }}/release/bundle/macos/StatDeck.app"
+
+          if [ -z "$DMG" ] || [ ! -f "$DMG" ]; then
+            echo "::error::Missing Intel Mac DMG bundle"
+            exit 1
+          fi
+          if [ ! -d "$APP" ]; then
+            echo "::error::Missing Intel Mac StatDeck.app bundle"
+            exit 1
+          fi
+
+          F_DMG="release-assets/StatDeck-${TAG}-macOS-Intel.dmg"
+          F_ZIP="release-assets/StatDeck-${TAG}-macOS-Intel-Portable.zip"
+
+          cp "$DMG" "$F_DMG"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$F_ZIP"
+
           for i in 1 2 3; do
-            gh release upload "${{ needs.create-release.outputs.tag_name }}" src-tauri/scripts/uninstall-linux.sh --repo "${{ github.repository }}" --clobber && exit 0
+            gh release upload "$TAG" "$F_DMG" "$F_ZIP" --repo "${{ github.repository }}" --clobber && exit 0
             sleep 5
           done
           exit 1
+
+      - name: Package & upload clean Linux assets
+        if: matrix.id == 'linux'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag_name }}
+        run: |
+          mkdir -p release-assets
+          APPIMG=$(find "src-tauri/target/release/bundle/appimage" -maxdepth 1 -name "*.AppImage" -type f | head -n 1)
+          DEB=$(find "src-tauri/target/release/bundle/deb" -maxdepth 1 -name "*.deb" -type f | head -n 1)
+          RPM=$(find "src-tauri/target/release/bundle/rpm" -maxdepth 1 -name "*.rpm" -type f | head -n 1)
+
+          if [ -z "$APPIMG" ] || [ ! -f "$APPIMG" ]; then
+            echo "::error::Missing Linux AppImage bundle"
+            exit 1
+          fi
+          if [ -z "$DEB" ] || [ ! -f "$DEB" ]; then
+            echo "::error::Missing Linux .deb bundle"
+            exit 1
+          fi
+          if [ -z "$RPM" ] || [ ! -f "$RPM" ]; then
+            echo "::error::Missing Linux .rpm bundle"
+            exit 1
+          fi
+
+          F_APPIMG="release-assets/StatDeck-${TAG}-Linux-Portable.AppImage"
+          F_DEB="release-assets/StatDeck-${TAG}-Linux-Ubuntu-Debian.deb"
+          F_RPM="release-assets/StatDeck-${TAG}-Linux-Fedora-RPM.rpm"
+          F_HELP="release-assets/StatDeck-${TAG}-Linux-Uninstall.sh"
+
+          cp "$APPIMG" "$F_APPIMG"
+          chmod +x "$F_APPIMG"
+          cp "$DEB" "$F_DEB"
+          cp "$RPM" "$F_RPM"
+          cp "src-tauri/scripts/uninstall-linux.sh" "$F_HELP"
+          chmod +x "$F_HELP"
+
+          for i in 1 2 3; do
+            gh release upload "$TAG" "$F_APPIMG" "$F_DEB" "$F_RPM" "$F_HELP" --repo "${{ github.repository }}" --clobber && exit 0
+            sleep 5
+          done
+          exit 1
+
+  publish-release:
+    needs: [create-release, release-desktop]
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Generate SHA256SUMS.txt and publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag_name }}
+          REL_ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          COUNT=$(gh api "repos/${{ github.repository }}/releases/${REL_ID}" --jq '.assets | length')
+          echo "Uploaded assets count: $COUNT"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No release assets were uploaded. Keeping draft unpublished."
+            exit 1
+          fi
+
+          gh api "repos/${{ github.repository }}/releases/${REL_ID}" \
+            --jq '.assets[] | select(.name != "SHA256SUMS.txt") | "\(.digest // "sha256:pending")  \(.name)"' \
+            | sed 's/^sha256://' | sort -k2 > SHA256SUMS.txt
+
+          if [ -s SHA256SUMS.txt ]; then
+            gh release upload "$TAG" SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
+          fi
+
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+          echo "Published StatDeck $TAG successfully!"

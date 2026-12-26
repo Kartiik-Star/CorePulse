@@ -52,7 +52,7 @@ case "$CHOICE" in
   3)
     pkill -x "StatDeck" 2>/dev/null || pkill -x "statdeck" 2>/dev/null || true
     rm -rf "$CACHE_DIR" "$WEBKIT_DIR"
-    echo "Cache cleared! Re-open StatDeck from Applications (or reinstall the DMG to replace app files)."
+    echo "Cache cleared! Re-open StatDeck from Applications (or re-download the DMG / Portable ZIP)."
     ;;
   *)
     echo "Canceled — nothing changed."

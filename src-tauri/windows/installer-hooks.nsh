@@ -1,11 +1,11 @@
 ; StatDeck v0.3.0 — Custom 2-Folder Install, Update, Repair & Complete Uninstall Hooks
 ; -------------------------------------------------------------------------------------
-; Used by StatDeck-Multi.exe & StatDeck_0.3.0_x64-setup.exe (NSIS perMachine).
+; Used by StatDeck-v0.3-Windows-Setup.exe (NSIS perMachine).
 ; Strictly manages ONLY 2 folders on Windows:
 ;   1. Program folder:  $INSTDIR  (C:\Program Files\StatDeck)
 ;   2. App data folder: $LOCALAPPDATA\io.github.kartiikstar.statdeck
 ;
-; Version-aware behavior when re-running StatDeck-Multi.exe:
+; Version-aware behavior when re-running StatDeck-v0.3-Windows-Setup.exe:
 ;   - Fresh install     -> Standard wizard into Program Files + AppData
 ;   - Older installed   -> Prompts "Update StatDeck now?" (keeps settings & skins)
 ;   - Same installed    -> Prompts Repair / Reinstall (keeps settings) vs Uninstall
@@ -217,15 +217,18 @@
   ${If} ${RunningX64}
     SetRegView 64
   ${EndIf}
+  SetShellVarContext current
+  StrCpy $R7 "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
+  SetShellVarContext all
   WriteRegStr HKLM "${STATDECK_REG_KEY}" "InstallVersion" "${STATDECK_TARGET_VERSION}"
   WriteRegStr HKLM "${STATDECK_REG_KEY}" "InstallDir" "$INSTDIR"
-  WriteRegStr HKLM "${STATDECK_REG_KEY}" "DataDir" "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
+  WriteRegStr HKLM "${STATDECK_REG_KEY}" "DataDir" "$R7"
   WriteRegStr HKCU "${STATDECK_REG_KEY}" "InstallVersion" "${STATDECK_TARGET_VERSION}"
   WriteRegStr HKCU "${STATDECK_REG_KEY}" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "${STATDECK_REG_KEY}" "DataDir" "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
+  WriteRegStr HKCU "${STATDECK_REG_KEY}" "DataDir" "$R7"
   DetailPrint "StatDeck v${STATDECK_TARGET_VERSION} installed. Strictly 2 folders used:"
   DetailPrint "  1. $INSTDIR"
-  DetailPrint "  2. $LOCALAPPDATA\io.github.kartiikstar.statdeck"
+  DetailPrint "  2. $R7"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -249,8 +252,12 @@
   ; If silent without /DELETEAPPDATA, skip blocking dialog and keep user data safe.
   IfSilent _sd_pre_done
 
+  SetShellVarContext current
+  StrCpy $R7 "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
+  SetShellVarContext all
+
   MessageBox MB_YESNOCANCEL|MB_ICONQUESTION \
-    "Choose how to uninstall StatDeck:$\n$\nFolder 1 (App): $INSTDIR$\nFolder 2 (Settings & Skins): $LOCALAPPDATA\io.github.kartiikstar.statdeck$\n$\nClick YES to DELETE EVERYTHING (both folders, zero leftovers)$\nClick NO to delete app files ONLY (keep saved settings & skins)$\nClick CANCEL to stop uninstall" \
+    "Choose how to uninstall StatDeck:$\n$\nFolder 1 (App): $INSTDIR$\nFolder 2 (Settings & Skins): $R7$\n$\nClick YES to DELETE EVERYTHING (both folders, zero leftovers)$\nClick NO to delete app files ONLY (keep saved settings & skins)$\nClick CANCEL to stop uninstall" \
     /SD IDNO IDYES _sd_wipe_all IDNO _sd_keep_data
   Abort
 
@@ -288,9 +295,11 @@
   SetShellVarContext all
 
   ${If} $0 == "1"
-    ; Complete delete: wipe Folder 2 (AppData), legacy %APPDATA%, and all registry keys (64-bit & 32-bit).
+    ; Complete delete: wipe Folder 2 (real user AppData), legacy %APPDATA%, and all registry keys (64-bit & 32-bit).
+    SetShellVarContext current
     RMDir /r "$LOCALAPPDATA\io.github.kartiikstar.statdeck"
     RMDir /r "$APPDATA\io.github.kartiikstar.statdeck"
+    SetShellVarContext all
 
     DeleteRegKey HKLM "${STATDECK_REG_KEY}"
     DeleteRegKey HKCU "${STATDECK_REG_KEY}"

@@ -166,7 +166,7 @@ function buildDemoDirectory() {
       '',
       '- **I Do Not Collect Any Data:** Zero telemetry, zero analytics, zero crash uploads, zero ads, and zero accounts. Everything runs locally in your browser.',
       '- **MIT License (`Copyright (c) 2026 Kartiik`):** Free to use, modify, and build on; you are legally required to keep `Copyright (c) 2026 Kartiik` and the MIT license notice in copies or substantial portions of the code.',
-      '- **Want the Real Desktop App?** Download **`StatDeck-Multi.exe`** (Windows, install/update/repair/2-folder uninstall; `.msi` is for IT/enterprise), **`StatDeck_0.3.0_aarch64.dmg`** (Apple Silicon), **`StatDeck_0.3.0_x64.dmg`** (Intel Mac), or **`StatDeck_0.3.0_amd64.AppImage`** (best for Linux) at [GitHub Releases](https://github.com/Kartiik-Star/StatDeck/releases/latest).',
+      '- **Want the Real Desktop App?** Download **`StatDeck-v0.3-Windows-Setup.exe`** (Windows Setup; or **`Portable.exe`** / **`IT.msi`**), **`StatDeck-v0.3-macOS-AppleSilicon.dmg`** (or **`Portable.zip`**), **`StatDeck-v0.3-macOS-Intel.dmg`** (or **`Portable.zip`**), or **`StatDeck-v0.3-Linux-Portable.AppImage`** (best for Linux; also `.deb`/`.rpm`) at [GitHub Releases](https://github.com/Kartiik-Star/StatDeck/releases/latest).',
       '- **Help Us Qualify for SignPath Code Signing:** StatDeck’s initial free SignPath Foundation application was declined because the project is still brand-new. If you enjoy StatDeck, please **share this demo and [give StatDeck a Star on GitHub](https://github.com/Kartiik-Star/StatDeck)**!',
       '',
       '---',

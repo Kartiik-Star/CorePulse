@@ -52,7 +52,7 @@ case "$CHOICE" in
   3)
     pkill -x "statdeck" 2>/dev/null || pkill -x "StatDeck" 2>/dev/null || true
     rm -rf "$CACHE_DIR"
-    echo "Cache cleared! Re-launch StatDeck (or reinstall the latest .AppImage/.deb/.rpm)."
+    echo "Cache cleared! Re-launch StatDeck-v0.3-Linux-Portable.AppImage (or reinstall the .deb / .rpm)."
     ;;
   *)
     echo "Canceled — nothing changed."
