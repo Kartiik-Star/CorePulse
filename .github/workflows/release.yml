@@ -41,21 +41,27 @@ jobs:
           fi
           echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
 
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+          REL_ID=$(gh release view "$TAG" --repo "${{ github.repository }}" --json databaseId --jq '.databaseId' 2>/dev/null || true)
+          if [ -z "$REL_ID" ] || ! [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
+            REL_ID=$(gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" 2>/dev/null | head -n 1 || true)
+          fi
+
+          if [ -n "$REL_ID" ] && [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
+            echo "Reusing existing release $TAG (id=$REL_ID)"
             gh release edit "$TAG" \
               --repo "${{ github.repository }}" \
               --title "StatDeck $TAG — Windows, macOS & Linux" \
-              --notes-file .github/RELEASE_NOTES.md
+              --notes-file .github/RELEASE_NOTES.md || true
           else
-            gh release create "$TAG" \
-              --repo "${{ github.repository }}" \
-              --target "${{ github.sha }}" \
-              --draft \
-              --title "StatDeck $TAG — Windows, macOS & Linux" \
-              --notes-file .github/RELEASE_NOTES.md
+            BODY_JSON=$(jq -n \
+              --arg tag "$TAG" \
+              --arg target "${{ github.sha }}" \
+              --arg name "StatDeck $TAG — Windows, macOS & Linux" \
+              --rawfile body .github/RELEASE_NOTES.md \
+              '{tag_name: $tag, target_commitish: $target, name: $name, body: $body, draft: true, prerelease: false}')
+            REL_ID=$(echo "$BODY_JSON" | gh api -X POST "repos/${{ github.repository }}/releases" --input - --jq '.id')
           fi
 
-          REL_ID=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
           if [ -z "$REL_ID" ] || ! [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::Failed to resolve numeric GitHub release ID for tag $TAG (got: $REL_ID)"
             exit 1
@@ -334,13 +340,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.create-release.outputs.tag_name }}
         run: |
-          # Always resolve the release ID fresh from /releases (draft releases return 404 on /releases/tags/$TAG).
-          REL_ID=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+          # Prefer the exact release_id passed from create-release; fall back to gh release view / paginated REST lookup.
+          REL_ID="${{ needs.create-release.outputs.release_id }}"
+          if [ -z "$REL_ID" ] || ! [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
+            REL_ID=$(gh release view "$TAG" --repo "${{ github.repository }}" --json databaseId --jq '.databaseId' 2>/dev/null || true)
+          fi
+          if [ -z "$REL_ID" ] || ! [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
+            REL_ID=$(gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" 2>/dev/null | head -n 1 || true)
+          fi
           if [ -z "$REL_ID" ] || ! [[ "$REL_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::Could not resolve numeric release ID for tag $TAG (got: $REL_ID)"
             exit 1
           fi
-          echo "Publishing release $TAG (id=$REL_ID)"
+          echo "Publishing/saving release $TAG (id=$REL_ID)"
 
           COUNT=$(gh api "repos/${{ github.repository }}/releases/${REL_ID}" --jq '.assets | length')
           echo "Uploaded assets count: $COUNT"
